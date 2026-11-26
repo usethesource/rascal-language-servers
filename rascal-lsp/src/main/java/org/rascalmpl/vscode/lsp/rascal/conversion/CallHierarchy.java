@@ -26,126 +26,76 @@
  */
 package org.rascalmpl.vscode.lsp.rascal.conversion;
 
-import com.google.gson.JsonPrimitive;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
+import java.util.List;
 import java.util.concurrent.Executor;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.eclipse.lsp4j.CallHierarchyItem;
-import org.rascalmpl.util.locations.ColumnMaps;
-import org.rascalmpl.values.IRascalValueFactory;
-import org.rascalmpl.vscode.lsp.parametric.model.RascalADTs.CallHierarchyFields;
-import org.rascalmpl.vscode.lsp.util.concurrent.CompletableFutureUtils;
-import org.rascalmpl.vscode.lsp.util.locations.Locations;
+import org.eclipse.lsp4j.Range;
+import org.eclipse.lsp4j.SymbolKind;
+import org.eclipse.lsp4j.SymbolTag;
 
 import io.usethesource.vallang.IConstructor;
-import io.usethesource.vallang.ISet;
-import io.usethesource.vallang.ISourceLocation;
-import io.usethesource.vallang.IString;
-import io.usethesource.vallang.IValue;
-import io.usethesource.vallang.type.Type;
-import io.usethesource.vallang.type.TypeFactory;
-import io.usethesource.vallang.type.TypeStore;
 
 /**
  * Converts call hierarchy items from Rascal to LSP and vice versa.
  *
- * LSP requires and produces {@link CallHierarchyItem} and {@link CallHierarchyItem.Direction}.
+ * LSP requires and produces {@link CallHierarchyItem} objects.
  * In Rascal, those are modeled as {@link IConstructor}, possibly with keyword fields.
  * This class serves to convert one to the other.
  */
-public class CallHierarchy {
-    private static final IRascalValueFactory VF = IRascalValueFactory.getInstance();
-    private static final TypeFactory TF = TypeFactory.getInstance();
-
-    public enum Direction {
-        INCOMING,
-        OUTGOING
-    }
-
-    private final IConstructor incoming;
-    private final IConstructor outgoing;
-    private final Type callHierarchyItemCons;
-    private final Executor exec;
+public class CallHierarchy extends HierarchyBase<CallHierarchyItem> {
+    public static Direction INCOMING = Direction.UP;
+    public static Direction OUTGOING = Direction.DOWN;
 
     public CallHierarchy(Executor exec) {
-        var store = new TypeStore();
-        Type directionAdt = TF.abstractDataType(store, "CallDirection");
-        this.incoming = VF.constructor(TF.constructor(store, directionAdt, "incoming"));
-        this.outgoing = VF.constructor(TF.constructor(store, directionAdt, "outgoing"));
-        var callHierarchyItemAdt = TF.abstractDataType(store, "CallHierarchyItem");
-        this.callHierarchyItemCons = TF.constructor(store, callHierarchyItemAdt, "callHierarchyItem",
-            TF.stringType(), CallHierarchyFields.NAME,
-            DocumentSymbols.getSymbolKindType(), CallHierarchyFields.KIND,
-            TF.sourceLocationType(), CallHierarchyFields.DEFINITION,
-            TF.sourceLocationType(), CallHierarchyFields.SELECTION
-        );
-        this.exec = exec;
+        super(exec, "CallDirection", "incoming", "outgoing", "CallHierarchyItem", "callHierarchyItem");
     }
 
-    public IConstructor direction(Direction dir) {
-        switch (dir) {
-            case INCOMING: return this.incoming;
-            case OUTGOING: return this.outgoing;
-            default: throw new IllegalArgumentException("Unknown call direction: " + dir.name().toLowerCase());
-        }
+    @Override
+    CallHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, Object data) {
+        var item = new CallHierarchyItem(name, kind, uri, range, selectionRange);
+        item.setTags(tags);
+        item.setDetail(detail);
+        item.setData(data);
+        return item;
     }
 
-    public CallHierarchyItem toLSP(IConstructor cons, ColumnMaps columns) {
-        var name = ((IString) cons.get(CallHierarchyFields.NAME)).getValue();
-        var kind = DocumentSymbols.symbolKindToLSP((IConstructor) cons.get(CallHierarchyFields.KIND));
-        var def = (ISourceLocation) cons.get(CallHierarchyFields.DEFINITION);
-        var definitionRange = Locations.toRange(def, columns);
-        var selection = (ISourceLocation) cons.get(CallHierarchyFields.SELECTION);
-        var selectionRange = Locations.toRange(selection, columns);
-
-        var ci = new CallHierarchyItem(name, kind, Locations.toUri(def.top()).toString(), definitionRange, selectionRange);
-        var kws = cons.asWithKeywordParameters();
-        ci.setTags(KeywordParameter.get(ISet.class, CallHierarchyFields.TAGS, kws, Collections.emptyList(), DocumentSymbols::symbolTagToLSP, Collectors.toList()));
-        ci.setDetail(KeywordParameter.get(CallHierarchyFields.DETAIL, kws, (String) null));
-        ci.setData(KeywordParameter.get(CallHierarchyFields.DATA, kws, null, this::serializeData));
-
-        return ci;
+    @Override
+    String getName(CallHierarchyItem item) {
+        return item.getName();
     }
 
-    /**
-     * Serializes the call hierarchy item data field as a {@link String}.
-     * The deserialization counterpart is {@link org.rascalmpl.vscode.lsp.parametric.ILanguageContributions#parseCallHierarchyData}.
-     */
-    private String serializeData(IConstructor data) {
-        return data.toString();
+    @Override
+    SymbolKind getKind(CallHierarchyItem item) {
+        return item.getKind();
     }
 
-    public CompletableFuture<IConstructor> toRascal(CallHierarchyItem ci, Function<String, CompletableFuture<IConstructor>> dataParser, ColumnMaps columns) {
-        CompletableFuture<Optional<IConstructor>> parseData = ci.getData() != null
-            ? dataParser.apply(((JsonPrimitive) ci.getData()).getAsString()).thenApply(Optional::of)
-            : CompletableFutureUtils.completedFuture(Optional.empty(), exec);
+    @Override
+    Object getData(CallHierarchyItem item) {
+        return item.getData();
+    }
 
-        return parseData.thenApply(data -> {
-            var kwArgs = new HashMap<String, IValue>();
+    @Override
+    List<SymbolTag> getTags(CallHierarchyItem item) {
+        return item.getTags();
+    }
 
-            var tags = ci.getTags();
-            if (tags != null) {
-                kwArgs.put(CallHierarchyFields.TAGS, DocumentSymbols.symbolTagsToRascal(tags));
-            }
+    @Override
+    String getDetail(CallHierarchyItem item) {
+        return item.getDetail();
+    }
 
-            var detail = ci.getDetail();
-            if (detail != null) {
-                kwArgs.put(CallHierarchyFields.DETAIL, VF.string(detail));
-            }
+    @Override
+    String getUri(CallHierarchyItem item) {
+        return item.getUri();
+    }
 
-            data.ifPresent(dt -> kwArgs.put(CallHierarchyFields.DATA, dt));
+    @Override
+    Range getRange(CallHierarchyItem item) {
+        return item.getRange();
+    }
 
-            var loc = Locations.toLoc(ci.getUri());
-            return VF.constructor(callHierarchyItemCons, new IValue[] {
-                VF.string(ci.getName()),
-                DocumentSymbols.symbolKindToRascal(ci.getKind()),
-                Locations.setRange(loc, ci.getRange(), columns),
-                Locations.setRange(loc, ci.getSelectionRange(), columns)
-            }, kwArgs);
-        });
+    @Override
+    Range getSelectionRange(CallHierarchyItem item) {
+        return item.getSelectionRange();
     }
 }

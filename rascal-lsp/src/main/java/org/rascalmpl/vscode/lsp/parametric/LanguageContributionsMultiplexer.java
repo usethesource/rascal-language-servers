@@ -78,6 +78,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     private volatile CompletableFuture<ILanguageContributions> didRenameFiles = failedInitialization();
     private volatile CompletableFuture<ILanguageContributions> selectionRange = failedInitialization();
     private volatile CompletableFuture<ILanguageContributions> callHierarchy = failedInitialization();
+    private volatile CompletableFuture<ILanguageContributions> typeHierarchy = failedInitialization();
     private volatile CompletableFuture<ILanguageContributions> completion = failedInitialization();
     private volatile CompletableFuture<ILanguageContributions> formatting = failedInitialization();
 
@@ -98,6 +99,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     private volatile CompletableFuture<Boolean> providesDidRenameFiles = failedInitialization();
     private volatile CompletableFuture<Boolean> providesSelectionRange = failedInitialization();
     private volatile CompletableFuture<Boolean> providesCallHierarchy = failedInitialization();
+    private volatile CompletableFuture<Boolean> providesTypeHierarchy = failedInitialization();
     private volatile CompletableFuture<Boolean> providesCompletion = failedInitialization();
     private volatile CompletableFuture<Boolean> providesFormatting = failedInitialization();
 
@@ -179,6 +181,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
         didRenameFiles = findFirstOrDefault(ILanguageContributions::providesDidRenameFiles, "didRenameFiles");
         selectionRange = findFirstOrDefault(ILanguageContributions::providesSelectionRange, "selectionRange");
         callHierarchy = findFirstOrDefault(ILanguageContributions::providesCallHierarchy, "callHierarchy");
+        typeHierarchy = findFirstOrDefault(ILanguageContributions::providesTypeHierarchy, "typeHierarchy");
         completion = findFirstOrDefault(ILanguageContributions::providesCompletion, "completion");
         formatting = findFirstOrDefault(ILanguageContributions::providesFormatting, "formatting");
 
@@ -199,6 +202,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
         providesDidRenameFiles = anyTrue(ILanguageContributions::providesDidRenameFiles);
         providesSelectionRange = anyTrue(ILanguageContributions::providesSelectionRange);
         providesCallHierarchy = anyTrue(ILanguageContributions::providesCallHierarchy);
+        providesTypeHierarchy = anyTrue(ILanguageContributions::providesTypeHierarchy);
         providesCompletion = anyTrue(ILanguageContributions::providesCompletion);
         providesFormatting = anyTrue(ILanguageContributions::providesFormatting);
 
@@ -313,6 +317,11 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     }
 
     @Override
+    public CompletableFuture<IConstructor> parseTypeHierarchyData(String data) {
+        return typeHierarchy.thenApply(c -> c.parseTypeHierarchyData(data)).thenCompose(Function.identity());
+    }
+
+    @Override
     public InterruptibleFuture<IList> inlayHint(ITree input) {
         return flatten(inlayHint, c -> c.inlayHint(input));
     }
@@ -398,6 +407,16 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     }
 
     @Override
+    public InterruptibleFuture<IList> prepareTypeHierarchy(IList focus) {
+        return flatten(typeHierarchy, c -> c.prepareTypeHierarchy(focus));
+    }
+
+    @Override
+    public InterruptibleFuture<IList> superSubTypes(IConstructor hierarchyItem, IConstructor direction) {
+        return flatten(typeHierarchy, c -> c.superSubTypes(hierarchyItem, direction));
+    }
+
+    @Override
     public CompletableFuture<Boolean> providesCodeAction() {
         return providesCodeAction;
     }
@@ -477,8 +496,14 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
         return providesDidRenameFiles;
     }
 
+    @Override
     public CompletableFuture<Boolean> providesCallHierarchy() {
         return providesCallHierarchy;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesTypeHierarchy() {
+        return providesTypeHierarchy;
     }
 
     @Override

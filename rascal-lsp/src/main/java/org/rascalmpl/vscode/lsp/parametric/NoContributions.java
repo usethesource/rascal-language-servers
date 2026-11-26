@@ -187,6 +187,16 @@ public class NoContributions implements ILanguageContributions {
     }
 
     @Override
+    public InterruptibleFuture<IList> prepareTypeHierarchy(IList focus) {
+        return interruptible(VF.list());
+    }
+
+    @Override
+    public InterruptibleFuture<IList> superSubTypes(IConstructor hierarchyItem, IConstructor direction) {
+        return interruptible(VF.list());
+    }
+
+    @Override
     public CompletableFuture<IList> parseCodeActions(String command) {
         return completable(VF.list());
     }
@@ -196,6 +206,12 @@ public class NoContributions implements ILanguageContributions {
         // This should only be called on the same contributions on which `callHierarchy` was called. It parses some data from the call hierarchy.
         // Since our `callHierarchy` return nothing, this should really never be called. There is also no sensible default.
         // Hence, we throw an exception here.
+        return CompletableFuture.failedFuture(new NoContributionException("parseCallHierarchyData"));
+    }
+
+    @Override
+    public CompletableFuture<IConstructor> parseTypeHierarchyData(String data) {
+        // We throw for the same reason as in parseCallHierarchy above: this will never be called on this contribution as it has no type hierarchy support.
         return CompletableFuture.failedFuture(new NoContributionException("parseCallHierarchyData"));
     }
 
@@ -296,6 +312,11 @@ public class NoContributions implements ILanguageContributions {
 
     @Override
     public CompletableFuture<Boolean> providesCallHierarchy() {
+        return falsy;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesTypeHierarchy() {
         return falsy;
     }
 
