@@ -183,6 +183,8 @@ hover documentation, definition with uses, declaration with uses, type definitio
 
     Note: Depending on the capabilities of the client, we will generate "InsertReplaceEdit" items or "TextEdit" items.
 * The ((formatting)) service determines what edits to do to format (part of) a file. The focus determines what part of the file to format. ((FormattingOptions)) influence how formatting treats whitespace.
+* The ((documentHighlight)) service determines what ranges in the text should be highlighted based on the position of the cursor. For programming languages this usually means all references to the symbol
+    scoped to the current file.
 
 Many services receive a ((Focus)) parameter. The focus lists the syntactical constructs under the current cursor, from the current
 leaf all the way up to the root of the tree. This list helps to create functionality that is syntax-directed, and always relevant to the
@@ -263,6 +265,7 @@ data LanguageService
         lrel[CallHierarchyItem item, loc call] (CallHierarchyItem _ci, CallDirection _dir) callsService)
     | completion(list[CompletionItem] (Focus _focus, int cursorOffset, CompletionTrigger trigger) completionService, list[str] additionalTriggerCharacters = [])
     | formatting    (list[TextEdit](Focus _focus, FormattingOptions _opts) formattingService)
+    | documentHighlight (list[Highlight] (Focus _focus) highlightService)
     ;
 
 @description{
@@ -663,6 +666,17 @@ data InlayKind
     = \type()
     | parameter()
     ;
+
+@synopsis{Represent one item to be highlighted in the editor}
+@description{
+* `range` text range in the editor that should be highlighted
+* `kind` what kind of highlighting style should be used:
+  * `text()` for generic text occurence
+  * `read()` for read access (e.g. variable use, function call, etc)
+  * `write()` for write acess (e.g. assignment, update, etc)
+}
+data Highlight = highlight(loc range, HighlightKind kind);
+data HighlightKind = highlightText() | highlightRead() | highlightWrite();
 
 @javaClass{org.rascalmpl.vscode.lsp.parametric.RascalInterface}
 @synopsis{Generates and instantiates a new language server for the given language}

@@ -77,6 +77,8 @@ import org.eclipse.lsp4j.DidCloseTextDocumentParams;
 import org.eclipse.lsp4j.DidOpenTextDocumentParams;
 import org.eclipse.lsp4j.DidSaveTextDocumentParams;
 import org.eclipse.lsp4j.DocumentFormattingParams;
+import org.eclipse.lsp4j.DocumentHighlight;
+import org.eclipse.lsp4j.DocumentHighlightParams;
 import org.eclipse.lsp4j.DocumentRangeFormattingParams;
 import org.eclipse.lsp4j.DocumentRangesFormattingParams;
 import org.eclipse.lsp4j.DocumentSymbol;
@@ -151,6 +153,7 @@ import org.rascalmpl.vscode.lsp.rascal.conversion.Completion;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentChanges;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentSymbols;
 import org.rascalmpl.vscode.lsp.rascal.conversion.FoldingRanges;
+import org.rascalmpl.vscode.lsp.rascal.conversion.Highlight;
 import org.rascalmpl.vscode.lsp.rascal.conversion.KeywordParameter;
 import org.rascalmpl.vscode.lsp.rascal.conversion.Message;
 import org.rascalmpl.vscode.lsp.rascal.conversion.SelectionRanges;
@@ -803,6 +806,26 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
                 return l.done();
             })
             .thenApply(l -> DocumentChanges.translateTextEdits(l, getColumnMaps()));
+    }
+
+    @Override
+    public CompletableFuture<List<? extends DocumentHighlight>> documentHighlight(DocumentHighlightParams params) {
+        logger.debug("Document highlight: {}", params);
+
+        final var loc = Locations.setPosition(Locations.toLoc(params.getTextDocument()), params.getPosition(), getColumnMaps());
+        final var contrib = contributions(loc);
+        final var file = getFile(loc);
+
+        return recoverExceptions(file.getCurrentTreeAsync(true)
+            .thenApply(Versioned::get)
+            .thenCompose(tree ->
+                contrib.documentHighlight(TreeSearch.computeFocusList(tree, loc.getBeginLine(), loc.getBeginColumn()))
+                    .get()
+                    .thenApply(items -> {
+                        return items.stream()
+                            .map(highlight -> Highlight.toLSP((IConstructor) highlight, getColumnMaps()))
+                            .collect(Collectors.toList());
+                    })), Collections::emptyList);
     }
 
     private CompletableFuture<IList> computeCodeActions(final ILanguageContributions contribs, final int startLine, final int startColumn, ITree tree) {

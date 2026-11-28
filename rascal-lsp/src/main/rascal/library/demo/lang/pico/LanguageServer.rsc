@@ -45,6 +45,7 @@ import IO;
 import List;
 import Location;
 import String;
+import vis::Text;
 
 private Tree (str _input, loc _origin) picoParser(bool allowRecovery) {
     return ParseTree::parser(#start[Program], allowRecovery=allowRecovery, filters=allowRecovery ? {createParseErrorFilter(false)} : {});
@@ -73,7 +74,8 @@ set[LanguageService] picoLanguageServer() = {
     selectionRange(picoSelectionRangeService),
     callHierarchy(picoPrepareCallHierarchy, picoCallsService),
     completion(picoCompletionService, additionalTriggerCharacters = ["="]),
-    formatting(picoFormattingService)
+    formatting(picoFormattingService),
+    documentHighlight(picoHighlightService)
 };
 
 list[TextEdit] picoFormattingService([start[Program] prog], FormattingOptions opts)
@@ -357,6 +359,39 @@ list[CompletionItem] picoCompletionService(Focus focus, int cursorOffset, Comple
     return sort(items, bool(CompletionItem i1, CompletionItem i2) {return i1.label < i2.label; });
 }
 
+list[Highlight] picoHighlightService([*_, Id id, *_, start[Program] prg]) = findIdHighlights("<id>", prg);
+
+list[Highlight] picoHighlightService([*_, Type \type, *_, start[Program] prg]) = findTypeHighlights("<\type>", prg.top.decls);
+
+default list[Highlight] picoHighlightService(_) = [];
+
+private list[Highlight] findIdHighlights(str name, Tree tree) {
+    list[Highlight] highlights = [];
+    top-down-break visit (tree) {
+        case (IdType) `<Id id>: <Type _>`: if ("<id>" == name) highlights += highlight(id.src, highlightText());
+        case (Statement) `<Id id> := <Expression _>`: if ("<id>" == name) highlights += highlight(id.src, highlightWrite());
+        case (Expression) `<Id id>`: if ("<id>" == name) highlights += highlight(id.src, highlightRead());
+        case (IdType) `<Id id>(<{IdType ","}* args>): <Type _> := <Expression expr>`: {
+            if ("<id>" == name) {
+                highlights += highlight(id.src, highlightText());
+                highlights += findIdHighlights(name, args);
+                highlights += findIdHighlights(name, expr);
+            }
+        }
+        case (Expression)`<Id id>(<{Expression ","}* args>)`: {
+            if ("<id>" == name) {
+                highlights += highlight(id.src, highlightRead());
+                highlights += findIdHighlights(name, args);
+            }
+        }
+    }
+
+    return highlights;
+}
+
+private list[Highlight] findTypeHighlights(str \type, (Declarations)`declare <{IdType ","}* decls>;`)
+    = [highlight(decl.t.src, highlightText()) | decl <- decls, "<decl.t>" == \type];
+
 @synopsis{The main function registers the Pico language with the IDE}
 @description{
 Register the Pico language and the contributions that supply the IDE with features.
@@ -394,4 +429,32 @@ void main() {
             "picoLanguageServerSlowSummary"
         )
     );
+}
+
+void testHighlight() {
+    pico = "
+    begin
+  declare
+     x : natural,
+     n : natural,
+     a : natural,
+     b : natural;
+  x := 4 + 1 + x;
+  n := 10;
+  a := 2;
+  b := 3;
+  while n do n := n - 1; x := x + x od
+end
+";
+
+    //prg = parse(#start[Program], "begin declare; foo := 1 end");
+    prg = parse(#start[Program], pico);
+    println("prg: <prettyTree(prg)>");
+    //focus = computeFocusList(prg, 1, 18);
+    focus = computeFocusList(prg, 8, 2);
+    for (f <- focus) {
+        println("FOCUS: <f>");
+    }
+    highlights = picoHighlightService(focus);
+    println("highlights: <highlights>");
 }

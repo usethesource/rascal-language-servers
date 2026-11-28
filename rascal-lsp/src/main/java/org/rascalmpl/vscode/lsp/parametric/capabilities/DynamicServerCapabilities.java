@@ -34,6 +34,7 @@ import org.eclipse.lsp4j.CodeLensRegistrationOptions;
 import org.eclipse.lsp4j.DeclarationRegistrationOptions;
 import org.eclipse.lsp4j.DefinitionRegistrationOptions;
 import org.eclipse.lsp4j.DocumentFormattingRegistrationOptions;
+import org.eclipse.lsp4j.DocumentHighlightOptions;
 import org.eclipse.lsp4j.DocumentRangeFormattingOptions;
 import org.eclipse.lsp4j.DocumentRangeFormattingRegistrationOptions;
 import org.eclipse.lsp4j.DocumentSymbolRegistrationOptions;
@@ -169,6 +170,12 @@ public class DynamicServerCapabilities {
                 TextDocumentClientCapabilities::getSemanticTokens,
                 c -> CompletableFuture.completedFuture(true),
                 c -> c.setSemanticTokensProvider(SemanticTokenizer.options())
+            ),
+            new TextDocumentCapabilityWithConstantOptions<>("documentHighlight",
+                DocumentHighlightOptions::new,
+                TextDocumentClientCapabilities::getDocumentHighlight,
+                ILanguageContributions::providesDocumentHighlight,
+                c -> c.setDocumentHighlightProvider(new DocumentHighlightOptions())
             ),
 
             // Workspace capabilities

@@ -215,6 +215,11 @@ public class NoContributions implements ILanguageContributions {
     }
 
     @Override
+    public InterruptibleFuture<IList> documentHighlight(IList input) {
+        return interruptible(VF.list());
+    }
+
+    @Override
     public CompletableFuture<Boolean> providesAnalysis() {
         return falsy;
     }
@@ -306,6 +311,11 @@ public class NoContributions implements ILanguageContributions {
 
     @Override
     public CompletableFuture<Boolean> providesFormatting() {
+        return falsy;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesDocumentHighlight() {
         return falsy;
     }
 
