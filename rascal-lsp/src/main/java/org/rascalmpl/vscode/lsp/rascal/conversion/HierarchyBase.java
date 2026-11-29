@@ -57,7 +57,7 @@ import io.usethesource.vallang.type.TypeStore;
 /**
  * Base class for converting call and type hierarchy items from and to LSP.
  */
-abstract public class HierarchyBase<I> {
+public abstract class HierarchyBase<I> {
     public enum Direction {
         UP, DOWN
     }
@@ -70,7 +70,7 @@ abstract public class HierarchyBase<I> {
     private final Type hierarchyItemCons;
     private final Executor exec;
 
-    public HierarchyBase(Executor exec, String directionAdtName, String upCons, String downCons, String hierarchyAdtName, String hierarchyCons) {
+    protected HierarchyBase(Executor exec, String directionAdtName, String upCons, String downCons, String hierarchyAdtName, String hierarchyCons) {
         var store = new TypeStore();
         Type directionAdt = TF.abstractDataType(store, directionAdtName);
         this.up = VF.constructor(TF.constructor(store, directionAdt, upCons));
