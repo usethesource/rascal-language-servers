@@ -25,7 +25,7 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { InputBox, MarkerType, SideBarView, TextEditor, VSBrowser, WebDriver, WebView, Workbench } from 'vscode-extension-tester';
+import { By, InputBox, MarkerType, SideBarView, TextEditor, VSBrowser, WebDriver, WebView, Workbench } from 'vscode-extension-tester';
 import { Delays, expectCompletions, getArtifactVersion, getOutput, IDEOperations, ignoreFails, printRascalOutputOnFailure, ProtectedFiles, RascalREPL, startsAndStopsLoading, TestWorkspace } from './utils';
 
 import { expect } from 'chai';
@@ -378,6 +378,26 @@ end
 
             const newWhileText = await editor.getTextAtLine(await editor.getLineOfText("while"));
             expect(newWhileText).to.equal(whileText, "While statement should not be formatted, since it was not selected");
+        });
+
+        it("highlight works", async function() {
+            const editor = await ide.openModule(TestWorkspace.picoFile);
+            await editor.selectText("x", 2);
+
+            const driver = VSBrowser.instance.driver;
+
+            const base = ".monaco-editor .view-overlays .cdr";
+
+            const countElements = async (kind: string) => (await driver.findElements(By.css(`${base}.${kind}`))).length;
+
+            let textCount = 0, writeCount = 0, readCount = 0;
+            await driver.wait(async () => {
+                textCount = await countElements("wordHighlightText");
+                writeCount = await countElements("wordHighlightStrong");
+                readCount = await countElements("wordHighlight");
+
+                return textCount === 1 && writeCount === 2 && readCount === 3;
+            }, 1500, `Unexpected highlight counts`);
         });
 
         it("serializes Rascal values as expected", async function() {
