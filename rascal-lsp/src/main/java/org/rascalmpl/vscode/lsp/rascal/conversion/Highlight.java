@@ -40,16 +40,22 @@ import io.usethesource.vallang.ISourceLocation;
  */
 public class Highlight {
     private static final String FIELD_RANGE = "range";
-    private static final String FIELD_KIND = "kind";
-    private static final String KIND_CONSTRUCTOR_PREFIX = "highlight";
+    private static final String TEXT_CONSTRUCTOR = "highlightText";
+    private static final String READ_CONSTRUCTOR = "highlightRead";
+    private static final String WRITE_CONSTRUCTOR = "highlightWrite";
 
     public static DocumentHighlight toLSP(IConstructor symbol, final ColumnMaps columnMaps) {
         Range range = Locations.toRange((ISourceLocation) symbol.get(FIELD_RANGE), columnMaps);
-        String kindName = ((IConstructor) symbol.get(FIELD_KIND)).getName();
-        if (!kindName.startsWith(KIND_CONSTRUCTOR_PREFIX)) {
-            throw new RuntimeException("Expected " + KIND_CONSTRUCTOR_PREFIX + "... constructor, found: " + kindName);
+        return new DocumentHighlight(range, constructorKind(symbol.getName()));
+    }
+
+    private static DocumentHighlightKind constructorKind(String name) {
+        switch (name) {
+            case TEXT_CONSTRUCTOR:  return DocumentHighlightKind.Text;
+            case READ_CONSTRUCTOR:  return DocumentHighlightKind.Read;
+            case WRITE_CONSTRUCTOR: return DocumentHighlightKind.Write;
+            default:
+                throw new IllegalArgumentException("Expected a Highlight constructor, found: " + name);
         }
-        DocumentHighlightKind kind = DocumentHighlightKind.valueOf(kindName.substring(KIND_CONSTRUCTOR_PREFIX.length()));
-        return new DocumentHighlight(range, kind);
     }
 }

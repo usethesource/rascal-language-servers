@@ -669,14 +669,14 @@ data InlayKind
 
 @synopsis{Represent one item to be highlighted in the editor}
 @description{
-* `range` text range in the editor that should be highlighted
-* `kind` what kind of highlighting style should be used:
-  * `text()` for generic text occurence
-  * `read()` for read access (e.g. variable use, function call, etc)
-  * `write()` for write acess (e.g. assignment, update, etc)
+The three constructors represent three kinds of highlighting, usually represented by differences
+in the background color of the selected range in the editor. In all three cases the `range` indicates
+the text range in the editor that should be highlighted:
+* `highlightText(loc range)` for generic text occurence
+* `highlightRead(loc range)` for read access (e.g. variable use, function call, etc)
+* `highlightWrite()` for write acess (e.g. assignment, update, etc)
 }
-data Highlight = highlight(loc range, HighlightKind kind);
-data HighlightKind = highlightText() | highlightRead() | highlightWrite();
+data Highlight = highlightText(loc range) | highlightRead(loc range) | highlightWrite(loc range);
 
 @javaClass{org.rascalmpl.vscode.lsp.parametric.RascalInterface}
 @synopsis{Generates and instantiates a new language server for the given language}

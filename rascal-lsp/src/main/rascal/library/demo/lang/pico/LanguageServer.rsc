@@ -368,19 +368,38 @@ default list[Highlight] picoHighlightService(_) = [];
 private list[Highlight] findIdHighlights(str name, Tree tree) {
     list[Highlight] highlights = [];
     top-down-break visit (tree) {
-        case (IdType) `<Id id>: <Type _>`: if ("<id>" == name) highlights += highlight(id.src, highlightText());
-        case (Statement) `<Id id> := <Expression _>`: if ("<id>" == name) highlights += highlight(id.src, highlightWrite());
-        case (Expression) `<Id id>`: if ("<id>" == name) highlights += highlight(id.src, highlightRead());
+        // Highlight variable names in variable (and function paramater) declarations as generic text
+        case (IdType) `<Id id>: <Type _>`: if ("<id>" == name) highlights += highlightText(id.src);
+
+        case (Statement) `<Id id> := <Expression expr>`: {
+            // Highlight variables in the left hand side of assignements as a `write` occurance
+            if ("<id>" == name) {
+                highlights += highlightWrite(id.src);
+            }
+
+            // The expression might contain variable references that need highlighting
+            highlights += findIdHighlights(name, expr);
+        }
+
+        // Highlight variables in expressions
+        case (Expression) `<Id id>`: if ("<id>" == name) highlights += highlightRead(id.src);
+
         case (IdType) `<Id id>(<{IdType ","}* args>): <Type _> := <Expression expr>`: {
             if ("<id>" == name) {
-                highlights += highlight(id.src, highlightText());
+                // Highlight the function name as text
+                highlights += highlightText(id.src);
+
+                // Find highlights in the function argument declarations
                 highlights += findIdHighlights(name, args);
+                // And in the function body
                 highlights += findIdHighlights(name, expr);
             }
         }
         case (Expression)`<Id id>(<{Expression ","}* args>)`: {
             if ("<id>" == name) {
-                highlights += highlight(id.src, highlightRead());
+                // In a function call, highlight the function name as a `read` highlight
+                highlights += highlightRead(id.src);
+                // Find highlights in the argument expressions
                 highlights += findIdHighlights(name, args);
             }
         }
@@ -389,8 +408,9 @@ private list[Highlight] findIdHighlights(str name, Tree tree) {
     return highlights;
 }
 
+// Highlight the types in declarations as generic text
 private list[Highlight] findTypeHighlights(str \type, (Declarations)`declare <{IdType ","}* decls>;`)
-    = [highlight(decl.t.src, highlightText()) | decl <- decls, "<decl.t>" == \type];
+    = [highlightText(decl.t.src) | decl <- decls, "<decl.t>" == \type];
 
 @synopsis{The main function registers the Pico language with the IDE}
 @description{
