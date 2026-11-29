@@ -154,6 +154,7 @@ import org.rascalmpl.vscode.lsp.rascal.conversion.Completion;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentChanges;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentSymbols;
 import org.rascalmpl.vscode.lsp.rascal.conversion.FoldingRanges;
+import org.rascalmpl.vscode.lsp.rascal.conversion.HierarchyBase;
 import org.rascalmpl.vscode.lsp.rascal.conversion.KeywordParameter;
 import org.rascalmpl.vscode.lsp.rascal.conversion.Message;
 import org.rascalmpl.vscode.lsp.rascal.conversion.SelectionRanges;
@@ -1001,7 +1002,7 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
                     })), Collections::emptyList);
     }
 
-    private CompletableFuture<List<TypeHierarchyItem>> superSubTypes(TypeHierarchyItem source, TypeHierarchy.Direction direction) {
+    private CompletableFuture<List<TypeHierarchyItem>> superSubTypes(TypeHierarchyItem source, HierarchyBase.Direction direction) {
         final var contrib = contributions(Locations.toLoc(source.getUri()));
         var typeHierarchy = new TypeHierarchy(exec);
         return typeHierarchy.toRascal(source, contrib::parseTypeHierarchyData, getColumnMaps())
