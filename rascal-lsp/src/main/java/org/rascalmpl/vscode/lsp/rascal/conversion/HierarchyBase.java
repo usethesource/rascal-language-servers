@@ -36,6 +36,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.SymbolKind;
 import org.eclipse.lsp4j.SymbolTag;
@@ -67,10 +68,11 @@ public abstract class HierarchyBase<I> {
 
     private final IConstructor up;
     private final IConstructor down;
+    private final IConstructor none;
     private final Type hierarchyItemCons;
     private final Executor exec;
 
-    protected HierarchyBase(Executor exec, String directionAdtName, String upCons, String downCons, String hierarchyAdtName, String hierarchyCons) {
+    protected HierarchyBase(Executor exec, String directionAdtName, String upCons, String downCons, String hierarchyAdtName, String hierarchyCons, String dataAdtName) {
         var store = new TypeStore();
         Type directionAdt = TF.abstractDataType(store, directionAdtName);
         this.up = VF.constructor(TF.constructor(store, directionAdt, upCons));
@@ -83,9 +85,12 @@ public abstract class HierarchyBase<I> {
             TF.sourceLocationType(), HierarchyFields.SELECTION
         );
         this.exec = exec;
+
+        Type dataAdt = TF.abstractDataType(store, dataAdtName);
+        this.none = VF.constructor(TF.constructor(store, dataAdt, "none"));
     }
 
-    abstract I createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, Object data);
+    abstract I createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, @Nullable Object data);
 
     abstract String getName(I item);
 
@@ -122,8 +127,8 @@ public abstract class HierarchyBase<I> {
         var kws = cons.asWithKeywordParameters();
         String uri = Locations.toUri(def.top()).toString();
         List<SymbolTag> tags = KeywordParameter.get(ISet.class, HierarchyFields.TAGS, kws, Collections.emptyList(), DocumentSymbols::symbolTagToLSP, Collectors.toList());
-        String detail = KeywordParameter.get(HierarchyFields.DETAIL, kws, (String) null);
-        Object data = KeywordParameter.get(HierarchyFields.DATA, kws, null, this::serializeData);
+        String detail = KeywordParameter.get(HierarchyFields.DETAIL, kws, "");
+        Object data = KeywordParameter.get(HierarchyFields.DATA, kws, this.none, this::serializeData);
         return createItem(name, kind, uri, definitionRange, selectionRange, tags, detail, data);
     }
 

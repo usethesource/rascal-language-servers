@@ -47,7 +47,7 @@ public class CallHierarchy extends HierarchyBase<CallHierarchyItem> {
     public static Direction OUTGOING = Direction.DOWN;
 
     public CallHierarchy(Executor exec) {
-        super(exec, "CallDirection", "incoming", "outgoing", "CallHierarchyItem", "callHierarchyItem");
+        super(exec, "CallDirection", "incoming", "outgoing", "CallHierarchyItem", "callHierarchyItem", "CallHierarchyData");
     }
 
     @Override

@@ -44,7 +44,7 @@ import io.usethesource.vallang.IConstructor;
  */
 public class TypeHierarchy extends HierarchyBase<TypeHierarchyItem> {
     public TypeHierarchy(Executor exec) {
-        super(exec, "TypeDirection", "supertype", "subtype", "TypeHierarchyItem", "typeHierarchyItem");
+        super(exec, "TypeDirection", "supertype", "subtype", "TypeHierarchyItem", "typeHierarchyItem", "TypeHierarchyData");
     }
 
     @Override

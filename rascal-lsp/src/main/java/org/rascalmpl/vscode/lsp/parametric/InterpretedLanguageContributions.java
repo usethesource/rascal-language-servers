@@ -331,7 +331,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
      * Parse data adt from string. If the string is emptyt "none()" constructor is tried.
      */
     private CompletableFuture<IConstructor> parseAdtData(String adtName, String data) {
-            return store.thenApply(completionStore -> {
+        return store.thenApply(completionStore -> {
             try {
                 var adt = completionStore.lookupAbstractDataType(adtName);
                 if (adt == null) {
