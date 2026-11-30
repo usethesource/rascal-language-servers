@@ -28,6 +28,8 @@ package org.rascalmpl.vscode.lsp.rascal.conversion;
 
 import java.util.List;
 import java.util.concurrent.Executor;
+
+import org.checkerframework.checker.nullness.qual.NonNull;
 import org.eclipse.lsp4j.CallHierarchyItem;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.SymbolKind;
@@ -47,15 +49,19 @@ public class CallHierarchy extends HierarchyBase<CallHierarchyItem> {
     public static Direction OUTGOING = Direction.DOWN;
 
     public CallHierarchy(Executor exec) {
-        super(exec, "CallDirection", "incoming", "outgoing", "CallHierarchyItem", "callHierarchyItem", "CallHierarchyData");
+        super(exec, "CallDirection", "incoming", "outgoing", "CallHierarchyItem", "callHierarchyItem");
     }
 
     @Override
     CallHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, Object data) {
         var item = new CallHierarchyItem(name, kind, uri, range, selectionRange);
         item.setTags(tags);
-        item.setDetail(detail);
-        item.setData(data);
+        if (detail != null) {
+            item.setDetail(detail);
+        }
+        if (data != null) {
+            item.setData(data);
+        }
         return item;
     }
 

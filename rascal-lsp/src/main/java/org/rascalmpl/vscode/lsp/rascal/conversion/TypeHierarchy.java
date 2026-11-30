@@ -44,15 +44,19 @@ import io.usethesource.vallang.IConstructor;
  */
 public class TypeHierarchy extends HierarchyBase<TypeHierarchyItem> {
     public TypeHierarchy(Executor exec) {
-        super(exec, "TypeDirection", "supertype", "subtype", "TypeHierarchyItem", "typeHierarchyItem", "TypeHierarchyData");
+        super(exec, "TypeDirection", "supertype", "subtype", "TypeHierarchyItem", "typeHierarchyItem");
     }
 
     @Override
     TypeHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, Object data) {
         var item = new TypeHierarchyItem(name, kind, uri, range, selectionRange);
         item.setTags(tags);
-        item.setDetail(detail);
-        item.setData(data);
+        if (detail != null) {
+            item.setDetail(detail);
+        }
+        if (data != null) {
+            item.setData(data);
+        }
         return item;
     }
 
