@@ -51,6 +51,7 @@ import org.rascalmpl.vscode.lsp.IBaseTextDocumentService;
 import org.rascalmpl.vscode.lsp.RascalLSPMonitor;
 import org.rascalmpl.vscode.lsp.parametric.LanguageRegistry.LanguageParameter;
 import org.rascalmpl.vscode.lsp.parametric.model.RascalADTs.LanguageContributions;
+import org.rascalmpl.vscode.lsp.rascal.conversion.EditRanges;
 import org.rascalmpl.vscode.lsp.rascal.conversion.KeywordParameter;
 import org.rascalmpl.vscode.lsp.util.EvaluatorUtil;
 import org.rascalmpl.vscode.lsp.util.EvaluatorUtil.LSPContext;
@@ -106,6 +107,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     private final CompletableFuture<@Nullable IFunction> completion;
     private final CompletableFuture<IList> completionTriggerCharacters;
     private final CompletableFuture<@Nullable IFunction> formatting;
+    private final CompletableFuture<@Nullable IFunction> linkedEditing;
 
     private final CompletableFuture<Boolean> providesAnalysis;
     private final CompletableFuture<Boolean> providesBuild;
@@ -126,6 +128,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     private final CompletableFuture<Boolean> providesCallHierarchy;
     private final CompletableFuture<Boolean> providesCompletion;
     private final CompletableFuture<Boolean> providesFormatting;
+    private final CompletableFuture<Boolean> providesLinkedEditing;
 
     private final CompletableFuture<Boolean> specialCaseHighlighting;
 
@@ -179,6 +182,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
             this.completion = getFunctionFor(contributions, LanguageContributions.COMPLETION);
             this.completionTriggerCharacters = getContributionParameter(contributions, LanguageContributions.COMPLETION, LanguageContributions.COMPLETION_TRIGGER_CHARACTERS, VF.list(), IList.class);
             this.formatting = getFunctionFor(contributions, LanguageContributions.FORMATTING);
+            this.linkedEditing = getFunctionFor(contributions, LanguageContributions.LINKED_EDITING);
 
             // assign boolean properties once instead of wasting futures all the time
             this.providesAnalysis = nonNull(this.analysis);
@@ -200,6 +204,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
             this.providesCallHierarchy = nonNull(this.prepareCallHierarchy);
             this.providesCompletion = nonNull(this.completion);
             this.providesFormatting = nonNull(this.formatting);
+            this.providesLinkedEditing = nonNull(this.linkedEditing);
 
             this.specialCaseHighlighting = getContributionParameter(contributions,
                 LanguageContributions.PARSING,
@@ -521,6 +526,12 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
         return execFunction(LanguageContributions.FORMATTING, formatting, VF.list(), focus, formattingOptions);
     }
 
+    @Override
+    public InterruptibleFuture<IConstructor> linkedEditing(IList focus) {
+        debug(LanguageContributions.LINKED_EDITING, focus.size());
+        return execFunction(LanguageContributions.LINKED_EDITING, linkedEditing, EditRanges.empty(), focus);
+    }
+
     private void debug(String name, Object param) {
         logger.debug("{}({})", name, param);
     }
@@ -610,6 +621,11 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
 
     public CompletableFuture<Boolean> providesFormatting() {
         return providesFormatting;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesLinkedEditing() {
+        return providesLinkedEditing;
     }
 
     @Override

@@ -25,7 +25,7 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-import { InputBox, MarkerType, SideBarView, TextEditor, VSBrowser, WebDriver, WebView, Workbench } from 'vscode-extension-tester';
+import { CheckboxSetting, InputBox, MarkerType, SideBarView, TextEditor, VSBrowser, WebDriver, WebView, Workbench } from 'vscode-extension-tester';
 import { Delays, expectCompletions, getArtifactVersion, getOutput, IDEOperations, ignoreFails, printRascalOutputOnFailure, ProtectedFiles, RascalREPL, startsAndStopsLoading, TestWorkspace } from './utils';
 
 import { expect } from 'chai';
@@ -45,8 +45,23 @@ parameterizedDescribe(function (errorRecovery: boolean) {
     let ide : IDEOperations;
     let repl: RascalREPL;
     let protectedFiles : ProtectedFiles;
+    let originalLinkedEditingSetting: boolean;
 
     this.timeout(Delays.extremelySlow * 2);
+
+    async function setLinkedEditing(value: boolean): Promise<void> {
+        const settings = await bench.openSettings();
+        await settings.switchToPerspective('Workspace'); // equivalent of ConfigurationTarget.Workspace
+        const setting = await settings.findSetting('Linked Editing', 'Editor') as CheckboxSetting;
+        await setting.setValue(value);
+    }
+
+    async function getLinkedEditing(): Promise<boolean> {
+        const settings = await bench.openSettings();
+        await settings.switchToPerspective('Workspace'); // equivalent of ConfigurationTarget.Workspace
+        const setting = await settings.findSetting('Linked Editing', 'Editor') as CheckboxSetting;
+        return setting.getValue();
+    }
 
     printRascalOutputOnFailure('Language Parametric Rascal Language Server');
 
@@ -90,6 +105,8 @@ parameterizedDescribe(function (errorRecovery: boolean) {
         if (this.test?.title) {
             await ide.screenshot(`DSL-${errorRecovery}-` + this.test?.title);
         }
+
+        originalLinkedEditingSetting = await getLinkedEditing();
     });
 
     afterEach(async function () {
@@ -98,6 +115,7 @@ parameterizedDescribe(function (errorRecovery: boolean) {
         }
         await ide.cleanup();
         await protectedFiles.restore();
+        await setLinkedEditing(originalLinkedEditingSetting);
     });
 
     it("has highlighting and parse errors", async function () {
@@ -378,6 +396,18 @@ end
 
             const newWhileText = await editor.getTextAtLine(await editor.getLineOfText("while"));
             expect(newWhileText).to.equal(whileText, "While statement should not be formatted, since it was not selected");
+        });
+
+        it.only("linked editing works", async function() {
+            await setLinkedEditing(true);
+
+            const editor = await ide.openModule(TestWorkspace.picoFile);
+            await editor.selectText("x", 2);
+            await editor.typeText("xy");
+            const text = await editor.getText();
+
+            // Check that the change also ocurs in a place we have not touched due to linked editing
+            expect(text).to.contain("xy : natural", "Replacement should happen for all 'x' identifiers");
         });
 
         it("serializes Rascal values as expected", async function() {

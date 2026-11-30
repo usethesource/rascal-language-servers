@@ -263,6 +263,7 @@ data LanguageService
         lrel[CallHierarchyItem item, loc call] (CallHierarchyItem _ci, CallDirection _dir) callsService)
     | completion(list[CompletionItem] (Focus _focus, int cursorOffset, CompletionTrigger trigger) completionService, list[str] additionalTriggerCharacters = [])
     | formatting    (list[TextEdit](Focus _focus, FormattingOptions _opts) formattingService)
+    | linkedEditing (tuple[list[loc] ranges, str wordPattern] (Focus _focus) linkedEditingService)
     ;
 
 @description{

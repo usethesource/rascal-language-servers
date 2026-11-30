@@ -33,6 +33,7 @@ import org.apache.logging.log4j.Logger;
 import org.rascalmpl.uri.URIUtil;
 import org.rascalmpl.values.IRascalValueFactory;
 import org.rascalmpl.values.parsetrees.ITree;
+import org.rascalmpl.vscode.lsp.rascal.conversion.EditRanges;
 import org.rascalmpl.vscode.lsp.util.concurrent.CompletableFutureUtils;
 import org.rascalmpl.vscode.lsp.util.concurrent.InterruptibleFuture;
 
@@ -215,6 +216,11 @@ public class NoContributions implements ILanguageContributions {
     }
 
     @Override
+    public InterruptibleFuture<IConstructor> linkedEditing(IList input) {
+        return interruptible(EditRanges.empty());
+    }
+
+    @Override
     public CompletableFuture<Boolean> providesAnalysis() {
         return falsy;
     }
@@ -306,6 +312,11 @@ public class NoContributions implements ILanguageContributions {
 
     @Override
     public CompletableFuture<Boolean> providesFormatting() {
+        return falsy;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesLinkedEditing() {
         return falsy;
     }
 

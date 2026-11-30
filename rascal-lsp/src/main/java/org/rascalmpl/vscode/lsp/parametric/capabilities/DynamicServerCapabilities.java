@@ -41,6 +41,7 @@ import org.eclipse.lsp4j.FoldingRangeProviderOptions;
 import org.eclipse.lsp4j.HoverRegistrationOptions;
 import org.eclipse.lsp4j.ImplementationRegistrationOptions;
 import org.eclipse.lsp4j.InlayHintRegistrationOptions;
+import org.eclipse.lsp4j.LinkedEditingRangeOptions;
 import org.eclipse.lsp4j.ReferenceRegistrationOptions;
 import org.eclipse.lsp4j.RenameOptions;
 import org.eclipse.lsp4j.SelectionRangeRegistrationOptions;
@@ -170,11 +171,18 @@ public class DynamicServerCapabilities {
                 c -> CompletableFuture.completedFuture(true),
                 c -> c.setSemanticTokensProvider(SemanticTokenizer.options())
             ),
+            new TextDocumentCapabilityWithConstantOptions<>("linkedEditingRange",
+                LinkedEditingRangeOptions::new,
+                TextDocumentClientCapabilities::getLinkedEditingRange,
+                ILanguageContributions::providesLinkedEditing,
+                c -> c.setLinkedEditingRangeProvider(true)
+            ),
 
             // Workspace capabilities
             new ExecuteCommandCapability(rascalMetaCommandName),
             new FileOperationCapability.DidRenameFiles(),
             new FileOperationCapability.DidDeleteFiles()
+
         };
     }
 
