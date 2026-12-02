@@ -855,10 +855,6 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
         logger.debug("TypeDefinition: {} at {}", params.getTextDocument(), params.getPosition());
         return recoverExceptions(
             lookup(ParametricSummary::typeDefinitions, params.getTextDocument(), params.getPosition())
-            .thenApply(d -> {
-                logger.debug("TypeDefinitions: {}", d);
-                return d;
-            })
             .thenApply(Either::forLeft)
             , () -> Either.forLeft(Collections.emptyList()));
     }
