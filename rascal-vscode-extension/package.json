@@ -343,7 +343,7 @@
   },
   "dependencies": {
     "jsonc-parser": "3.x",
-    "tar": "7.x",
+    "tar": "8.x",
     "vscode-languageclient": "10.x",
     "yauzl": "3.x"
   },
