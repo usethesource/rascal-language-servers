@@ -218,7 +218,7 @@ typical programming language concepts. Since these are all just `rel[loc, loc]` 
    * ((references)) point from definition and declarations sites to use sites
    * ((definition)) points from a use to the definition, but only if a value is associated there explicitly or implicitly.
    * ((declaration)) points from a use to the declaration, but only if a value is associated there explicitly or implicitly.
-   * ((typeDeclaration)) points from a use to the definition of its type
+   * ((typeDefinition)) points from a use to the definition of its type
    * ((implementation)) points from abstract declarations (interfaces, classes, function signatures) to more concrete realizations of those declarations.
 * `providesDocumentation` is deprecated. Use `providesHovers` instead.
 * In many languages declaration and definition refer to the same concept. But in some languages (like C for instance) you can declare a construct but not yet define it. For instance
@@ -261,6 +261,9 @@ data LanguageService
     | callHierarchy (
         list[CallHierarchyItem] (Focus _focus) prepareService,
         lrel[CallHierarchyItem item, loc call] (CallHierarchyItem _ci, CallDirection _dir) callsService)
+    | typeHierarchy (
+        list[TypeHierarchyItem] (Focus _focus) typesPrepareService,
+        list[TypeHierarchyItem] (TypeHierarchyItem _item, TypeDirection _dir) typesService)
     | completion(list[CompletionItem] (Focus _focus, int cursorOffset, CompletionTrigger trigger) completionService, list[str] additionalTriggerCharacters = [])
     | formatting    (list[TextEdit](Focus _focus, FormattingOptions _opts) formattingService)
     ;
@@ -411,6 +414,35 @@ data CallHierarchyData = none();
 data CallDirection
     = incoming()
     | outgoing()
+    ;
+
+@synopsis{A node in a type hierarchy, either a supertype or a subtype.}
+@description{
+A ((TypeHierarchyItem)) represents a single element in the type hierarchy (for instance a class or struct).
+* `name` is the name of the type.
+* `kind` is the ((DocumentSymbolKind)) of the type, e.g., class, struct, enum, etc.
+* `src` is the location of the definition of the type.
+* `selection` is the location of the name of the type, or another range within `src` to select when the hierarchy item is clicked.
+* `tags` are additional metadata tags for the type, e.g., `deprecated`.
+* `detail` has additional information about the type, e.g., the first line of the type declaration.
+* `data` can be used to store state that is shared between the `typesPrepareService` and `typesService`.
+}
+data TypeHierarchyItem
+    = typeHierarchyItem(
+        str name,
+        DocumentSymbolKind kind,
+        loc src,                            // location of the type definition
+        loc selection,                      // location of the name of the definition
+        set[DocumentSymbolTag] tags = {},
+        str detail = "",                    // detailed description, e.g. the first line of the type declaration
+        TypeHierarchyData \data = none()     // shared state between `typeHierarchy::typesPrepareService` and `typeHierarchy::typesService`
+    );
+
+data TypeHierarchyData = none();
+
+data TypeDirection
+    = supertype()
+    | subtype()
     ;
 
 @synopsis{A model encodes all IDE-relevant information about a single source file.}

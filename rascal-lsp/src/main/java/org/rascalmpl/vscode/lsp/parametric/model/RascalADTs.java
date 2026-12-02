@@ -51,6 +51,7 @@ public class RascalADTs {
         public static final String CODE_ACTION = "codeAction";
         public static final String SELECTION_RANGE = "selectionRange";
         public static final String CALL_HIERARCHY = "callHierarchy";
+        public static final String TYPE_HIERARCHY = "typeHierarchy";
         public static final String COMPLETION = "completion";
         public static final String COMPLETION_TRIGGER_CHARACTERS = "additionalTriggerCharacters";
         public static final String FORMATTING = "formatting";
@@ -101,8 +102,12 @@ public class RascalADTs {
         public static final String KIND = "kind";
     }
 
-    public static class CallHierarchyFields {
-        private CallHierarchyFields() { }
+    /**
+     * Fields used in call hierarchy and type hierarchy ADTs
+     */
+
+    public static class HierarchyFields {
+        private HierarchyFields() { }
 
         public static final String NAME = "name";
         public static final String KIND = "kind";

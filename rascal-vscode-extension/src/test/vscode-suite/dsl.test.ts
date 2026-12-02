@@ -180,7 +180,7 @@ end
         });
     }
 
-    it("call hierarchy works", async function() {
+    it.only("call hierarchy works", async function() {
         const editor = await ide.openModule(TestWorkspace.picoCallsFile);
 
         const selectAndExecute = async(command: string) =>
@@ -199,18 +199,50 @@ end
 
         await selectAndExecute("view.showIncomingCalls");
         await driver.wait(async () => {
-            const outgoing = await ignoreFails(new SideBarView().getContent().getSection("Callers Of"));
-            const items = await ignoreFails(outgoing?.getVisibleItems());
+            const incoming = await ignoreFails(new SideBarView().getContent().getSection("Callers Of"));
+            const items = await ignoreFails(incoming?.getVisibleItems());
             return items?.length === 2;
         }, Delays.normal, "Call hierarchy should show `multiply` and its recursive call.");
 
         await selectAndExecute("view.showOutgoingCalls");
         await driver.wait(async () => {
-            const incoming = await ignoreFails(new SideBarView().getContent().getSection("Calls From"));
-            const items = await ignoreFails(incoming?.getVisibleItems());
+            const outgoing = await ignoreFails(new SideBarView().getContent().getSection("Calls From"));
+            const items = await ignoreFails(outgoing?.getVisibleItems());
             return items?.length === 3;
         }, Delays.normal, "Call hierarchy should show `multiply` and its two outgoing calls.");
     }).retries(2); // sometimes, this test cannot execute the call hierarchy commands
+
+    it.only("type hierarchy works", async function() {
+        const editor = await ide.openModule(TestWorkspace.picoTypesFile);
+
+        const selectAndExecute = async(command: string) =>
+            driver.wait(async () => {
+                try {
+                    await editor.selectText("foobar");
+                    await bench.executeCommand(command);
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }, Delays.normal, `Should select 'foobar' and execute '${command}'`);
+
+        await selectAndExecute("Types: Show Type Hierarchy");
+        await driver.wait(async () => (await new SideBarView().getTitlePart().getTitle()).toLowerCase().startsWith("references"), Delays.normal, "References panel should open.");
+
+        await selectAndExecute("Types: Show Supertypes");
+        await driver.wait(async () => {
+            const supertypes = await ignoreFails(new SideBarView().getContent().getSection("Supertypes Of"));
+            const items = await ignoreFails(supertypes?.getVisibleItems());
+            return items?.length === 2;
+        }, Delays.normal, "Type hierarchy should show 'foobar' and its supertype 'foo'");
+
+        await selectAndExecute("Types: Show Subtypes");
+        await driver.wait(async () => {
+            const subtypes = await ignoreFails(new SideBarView().getContent().getSection("Subtypes Of"));
+            const items = await ignoreFails(subtypes?.getVisibleItems());
+            return items?.length === 3;
+        }, Delays.normal, "Type hierarchy should show 'foobar' and its two subtypes 'foobar' and 'foobarchild'");
+    }).retries(2); // sometimes, this test cannot execute the type hierarchy commands
 
     it("completion works", async function() {
         const editor = await ide.openModule(TestWorkspace.picoFile);

@@ -101,8 +101,10 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     private final CompletableFuture<@Nullable IFunction> didRenameFiles;
     private final CompletableFuture<@Nullable IFunction> selectionRange;
     private final CompletableFuture<@Nullable IFunction> prepareCallHierarchy;
+    private final CompletableFuture<@Nullable IFunction> prepareTypeHierarchy;
 
     private final CompletableFuture<@Nullable IFunction> callHierarchyService;
+    private final CompletableFuture<@Nullable IFunction> typeHierarchyService;
     private final CompletableFuture<@Nullable IFunction> completion;
     private final CompletableFuture<IList> completionTriggerCharacters;
     private final CompletableFuture<@Nullable IFunction> formatting;
@@ -124,6 +126,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     private final CompletableFuture<Boolean> providesDidRenameFiles;
     private final CompletableFuture<Boolean> providesSelectionRange;
     private final CompletableFuture<Boolean> providesCallHierarchy;
+    private final CompletableFuture<Boolean> providesTypeHierarchy;
     private final CompletableFuture<Boolean> providesCompletion;
     private final CompletableFuture<Boolean> providesFormatting;
 
@@ -176,6 +179,8 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
             this.selectionRange = getFunctionFor(contributions, LanguageContributions.SELECTION_RANGE);
             this.prepareCallHierarchy = getFunctionFor(contributions, LanguageContributions.CALL_HIERARCHY, 0);
             this.callHierarchyService = getFunctionFor(contributions, LanguageContributions.CALL_HIERARCHY, 1);
+            this.prepareTypeHierarchy = getFunctionFor(contributions, LanguageContributions.TYPE_HIERARCHY, 0);
+            this.typeHierarchyService = getFunctionFor(contributions, LanguageContributions.TYPE_HIERARCHY, 1);
             this.completion = getFunctionFor(contributions, LanguageContributions.COMPLETION);
             this.completionTriggerCharacters = getContributionParameter(contributions, LanguageContributions.COMPLETION, LanguageContributions.COMPLETION_TRIGGER_CHARACTERS, VF.list(), IList.class);
             this.formatting = getFunctionFor(contributions, LanguageContributions.FORMATTING);
@@ -198,6 +203,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
             this.providesDidRenameFiles = nonNull(this.didRenameFiles);
             this.providesSelectionRange = nonNull(this.selectionRange);
             this.providesCallHierarchy = nonNull(this.prepareCallHierarchy);
+            this.providesTypeHierarchy = nonNull(this.prepareTypeHierarchy);
             this.providesCompletion = nonNull(this.completion);
             this.providesFormatting = nonNull(this.formatting);
 
@@ -313,25 +319,37 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
 
     @Override
     public CompletableFuture<IConstructor> parseCallHierarchyData(String data) {
+        return parseAdtData("CallHierarchyData", data);
+    }
+
+    @Override
+    public CompletableFuture<IConstructor> parseTypeHierarchyData(String data) {
+        return parseAdtData("TypeHierarchyData", data);
+    }
+
+    /**
+     * Parse data adt from string. If the string is emptyt "none()" constructor is tried.
+     */
+    private CompletableFuture<IConstructor> parseAdtData(String adtName, String data) {
         return store.thenApply(completionStore -> {
             try {
-                var callHierarchyDataAdt = completionStore.lookupAbstractDataType("CallHierarchyData");
-                if (callHierarchyDataAdt == null) {
-                    throw new IllegalArgumentException("CallHierarchyData is not defined in environment");
+                var adt = completionStore.lookupAbstractDataType(adtName);
+                if (adt == null) {
+                    throw new IllegalArgumentException(adtName + " is not defined in environment");
                 }
                 if (data.isEmpty()) {
-                    var none = completionStore.lookupConstructor(callHierarchyDataAdt, "none", TypeFactory.getInstance().tupleEmpty());
+                    var none = completionStore.lookupConstructor(adt, "none", TypeFactory.getInstance().tupleEmpty());
                     if (none == null) {
-                        throw new IllegalArgumentException("CallHierarchyData::none() is not defined in environment");
+                        throw new IllegalArgumentException(adtName + "::none() is not defined in environment");
                     }
                     return VF.constructor(none);
                 }
-                return (IConstructor) new StandardTextReader().read(VF, completionStore, callHierarchyDataAdt, new StringReader(data));
+                return (IConstructor) new StandardTextReader().read(VF, completionStore, adt, new StringReader(data));
             } catch (FactTypeUseException | IOException e) {
                 // this should never happen as long as the Rascal code
                 // for creating errors is type-correct. So it _might_ happen
                 // when running the interpreter on broken code.
-                throw new IllegalArgumentException("The call hierarchy item data could not be parsed", e);
+                throw new IllegalArgumentException(adtName + " item data could not be parsed", e);
             }
         });
     }
@@ -493,6 +511,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
         return execFunction(LanguageContributions.SELECTION_RANGE, selectionRange, VF.list(), focus);
     }
 
+    @Override
     public InterruptibleFuture<IList> prepareCallHierarchy(IList focus) {
         debug(LanguageContributions.CALL_HIERARCHY, "prepare", focus.length());
         return execFunction(LanguageContributions.CALL_HIERARCHY, prepareCallHierarchy, VF.list(), focus);
@@ -502,6 +521,18 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     public InterruptibleFuture<IList> incomingOutgoingCalls(IConstructor hierarchyItem, IConstructor direction) {
         debug(LanguageContributions.CALL_HIERARCHY, hierarchyItem.has("name") ? hierarchyItem.get("name") : "?", direction.getName());
         return execFunction(LanguageContributions.CALL_HIERARCHY, callHierarchyService, VF.list(), hierarchyItem, direction);
+    }
+
+    @Override
+    public InterruptibleFuture<IList> prepareTypeHierarchy(IList focus) {
+        debug(LanguageContributions.TYPE_HIERARCHY, "prepare", focus.length());
+        return execFunction(LanguageContributions.TYPE_HIERARCHY, prepareTypeHierarchy, VF.list(), focus);
+    }
+
+    @Override
+    public InterruptibleFuture<IList> superSubTypes(IConstructor hierarchyItem, IConstructor direction) {
+        debug(LanguageContributions.TYPE_HIERARCHY, hierarchyItem.has("name") ? hierarchyItem.get("name") : "?", direction.getName());
+        return execFunction(LanguageContributions.TYPE_HIERARCHY, typeHierarchyService, VF.list(), hierarchyItem, direction);
     }
 
     @Override
@@ -599,8 +630,14 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
         return providesSelectionRange;
     }
 
+    @Override
     public CompletableFuture<Boolean> providesCallHierarchy() {
         return providesCallHierarchy;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesTypeHierarchy() {
+        return providesTypeHierarchy;
     }
 
     @Override

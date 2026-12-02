@@ -117,6 +117,10 @@ import org.eclipse.lsp4j.TextDocumentItem;
 import org.eclipse.lsp4j.TextDocumentSyncKind;
 import org.eclipse.lsp4j.TextEdit;
 import org.eclipse.lsp4j.TypeDefinitionParams;
+import org.eclipse.lsp4j.TypeHierarchyItem;
+import org.eclipse.lsp4j.TypeHierarchyPrepareParams;
+import org.eclipse.lsp4j.TypeHierarchySubtypesParams;
+import org.eclipse.lsp4j.TypeHierarchySupertypesParams;
 import org.eclipse.lsp4j.WorkspaceEdit;
 import org.eclipse.lsp4j.WorkspaceFolder;
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException;
@@ -150,10 +154,12 @@ import org.rascalmpl.vscode.lsp.rascal.conversion.Completion;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentChanges;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentSymbols;
 import org.rascalmpl.vscode.lsp.rascal.conversion.FoldingRanges;
+import org.rascalmpl.vscode.lsp.rascal.conversion.HierarchyBase;
 import org.rascalmpl.vscode.lsp.rascal.conversion.KeywordParameter;
 import org.rascalmpl.vscode.lsp.rascal.conversion.Message;
 import org.rascalmpl.vscode.lsp.rascal.conversion.SelectionRanges;
 import org.rascalmpl.vscode.lsp.rascal.conversion.SemanticTokenizer;
+import org.rascalmpl.vscode.lsp.rascal.conversion.TypeHierarchy;
 import org.rascalmpl.vscode.lsp.rascal.jsonrpc.CheckProjectRequest;
 import org.rascalmpl.vscode.lsp.uri.LSPOpenFileRedirector;
 import org.rascalmpl.vscode.lsp.util.FormattingOptionsTool;
@@ -964,13 +970,53 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
 
     @Override
     public CompletableFuture<List<CallHierarchyIncomingCall>> callHierarchyIncomingCalls(CallHierarchyIncomingCallsParams params) {
-        return recoverExceptions(incomingOutgoingCalls(CallHierarchyIncomingCall::new, params.getItem(), CallHierarchy.Direction.INCOMING), Collections::emptyList);
+        return recoverExceptions(incomingOutgoingCalls(CallHierarchyIncomingCall::new, params.getItem(), CallHierarchy.INCOMING), Collections::emptyList);
     }
 
     @Override
     public CompletableFuture<List<CallHierarchyOutgoingCall>> callHierarchyOutgoingCalls(CallHierarchyOutgoingCallsParams params) {
-        return recoverExceptions(incomingOutgoingCalls(CallHierarchyOutgoingCall::new, params.getItem(), CallHierarchy.Direction.OUTGOING), Collections::emptyList);
+        return recoverExceptions(incomingOutgoingCalls(CallHierarchyOutgoingCall::new, params.getItem(), CallHierarchy.OUTGOING), Collections::emptyList);
     }
+
+    @Override
+    public CompletableFuture<List<TypeHierarchyItem>> prepareTypeHierarchy(TypeHierarchyPrepareParams params) {
+        final var loc = Locations.setPosition(Locations.toLoc(params.getTextDocument()), params.getPosition(), getColumnMaps());
+        final var contrib = contributions(loc);
+        final var file = getFile(loc);
+
+        return recoverExceptions(file.getCurrentTreeAsync(true)
+            .thenApply(Versioned::get)
+            .thenCompose(t ->
+                contrib.prepareTypeHierarchy(TreeSearch.computeFocusList(t, loc.getBeginLine(), loc.getBeginColumn()))
+                    .get()
+                    .thenApply(items -> {
+                        var typeHierarchy = new TypeHierarchy(exec);
+                        return items.stream()
+                            .map(IConstructor.class::cast)
+                            .map(item -> typeHierarchy.toLSP(item, getColumnMaps()))
+                            .collect(Collectors.toList());
+                    })), Collections::emptyList);
+    }
+
+    private CompletableFuture<List<TypeHierarchyItem>> superSubTypes(TypeHierarchyItem source, HierarchyBase.Direction direction) {
+        final var contrib = contributions(Locations.toLoc(source.getUri()));
+        var typeHierarchy = new TypeHierarchy(exec);
+        return typeHierarchy.toRascal(source, contrib::parseTypeHierarchyData, getColumnMaps())
+            .thenCompose(sourceItem -> contrib.superSubTypes(sourceItem, typeHierarchy.direction(direction)).get())
+            .thenApply(items -> items.stream().map(item ->typeHierarchy.toLSP((IConstructor) item, getColumnMaps()))
+            .collect(Collectors.toList()));
+    }
+
+    @Override
+    public CompletableFuture<List<TypeHierarchyItem>> typeHierarchySupertypes(TypeHierarchySupertypesParams params) {
+        return recoverExceptions(superSubTypes(params.getItem(), CallHierarchy.INCOMING), Collections::emptyList);
+    }
+
+    @Override
+    public CompletableFuture<List<TypeHierarchyItem>> typeHierarchySubtypes(TypeHierarchySubtypesParams params) {
+        return recoverExceptions(superSubTypes(params.getItem(), CallHierarchy.OUTGOING), Collections::emptyList);
+    }
+
 
     @Override
     public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(CompletionParams params) {

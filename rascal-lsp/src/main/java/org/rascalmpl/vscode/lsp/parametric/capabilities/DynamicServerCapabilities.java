@@ -46,6 +46,7 @@ import org.eclipse.lsp4j.RenameOptions;
 import org.eclipse.lsp4j.SelectionRangeRegistrationOptions;
 import org.eclipse.lsp4j.TextDocumentClientCapabilities;
 import org.eclipse.lsp4j.TypeDefinitionRegistrationOptions;
+import org.eclipse.lsp4j.TypeHierarchyRegistrationOptions;
 import org.rascalmpl.vscode.lsp.parametric.ILanguageContributions;
 import org.rascalmpl.vscode.lsp.rascal.conversion.SemanticTokenizer;
 
@@ -64,6 +65,12 @@ public class DynamicServerCapabilities {
                 TextDocumentClientCapabilities::getCallHierarchy,
                 ILanguageContributions::providesCallHierarchy,
                 c -> c.setCallHierarchyProvider(true)
+            ),
+            new TextDocumentCapabilityWithConstantOptions<>("prepareTypeHierarchy",
+                TypeHierarchyRegistrationOptions::new,
+                TextDocumentClientCapabilities::getTypeHierarchy,
+                ILanguageContributions::providesTypeHierarchy,
+                c -> c.setTypeHierarchyProvider(true)
             ),
             new TextDocumentCapabilityWithConstantOptions<>("codeAction",
                 CodeActionRegistrationOptions::new,

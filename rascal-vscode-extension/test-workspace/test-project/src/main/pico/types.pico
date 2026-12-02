@@ -1,0 +1,12 @@
+%% Test pico file used for "Show Type Hierarchy". Type hierarchy is emulated using variable name prefixes.
+begin
+  declare
+     foo : natural,
+     foobar : natural,
+     foobar2 : natural,
+     foobarchild : natural;
+  foo := 1;
+  foobar := 2;
+  foobar2 := 3;
+  foobarchild := 4
+end

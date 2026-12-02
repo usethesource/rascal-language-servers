@@ -72,6 +72,7 @@ set[LanguageService] picoLanguageServer() = {
     didRenameFiles(picoFileRenameService),
     selectionRange(picoSelectionRangeService),
     callHierarchy(picoPrepareCallHierarchy, picoCallsService),
+    typeHierarchy(picoPrepareTypeHierarchy, picoTypesService),
     completion(picoCompletionService, additionalTriggerCharacters = ["="]),
     formatting(picoFormattingService)
 };
@@ -326,6 +327,37 @@ lrel[CallHierarchyItem, loc] picoCallsService(CallHierarchyItem ci, CallDirectio
     };
 
     return calls;
+}
+
+/**
+ * Type hierarchy implementation.
+ * Pico does not have a type hierarchy. We simulate it by looking for a hierarchy in variable names:
+ * `foo` is the parent of `fooBar` for instance.
+ */
+data TypeHierarchyData = \data(Declarations decls);
+
+list[TypeHierarchyItem] picoPrepareTypeHierarchy([*_, Id var, *_, start[Program] input]) = typeHierarchyItem(input.top.decls, var);
+
+list[TypeHierarchyItem] typeHierarchyItem(Declarations decls, Id id) {
+    if (/(IdType)idType := decls, "<idType.id>" == "<id>") {
+        return [typeHierarchyItem("<id>", variable(), idType.src, idType.id.src, detail="<idType>", \data = \data(decls))];
+    }
+
+    return [];
+}
+
+list[TypeHierarchyItem] picoTypesService(TypeHierarchyItem item, TypeDirection dir) {
+    decls = item.\data.decls;
+
+    list[Id] candidates = [id | /(IdType)`<Id id>: <Type _>` := item.\data.decls, "<id>" != item.name];
+
+    if (dir == subtype()) {
+        candidates = [id | id <- candidates, startsWith("<id>", item.name) ];
+        return concat([typeHierarchyItem(decls, id) | id <- candidates, !any(peer <- candidates, peer != id, startsWith("<id>", "<peer>"))]);
+    } else { // supertype()
+        candidates = [id | id <- candidates, startsWith(item.name, "<id>") ];
+        return concat([typeHierarchyItem(decls, id) | id <- candidates, !any(peer <- candidates, peer != id, startsWith("<peer>", "<id>"))]);
+    }
 }
 
 list[CompletionItem] picoCompletionService(Focus focus, int cursorOffset, CompletionTrigger trigger) {
