@@ -32,8 +32,13 @@ import java.util.HashMap;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+<<<<<<< HEAD
 import java.util.function.Function;
 import java.util.stream.Collectors;
+=======
+
+import org.checkerframework.checker.nullness.qual.Nullable;
+>>>>>>> 4d8704f57 (Tightened use of nulls)
 import org.eclipse.lsp4j.CallHierarchyItem;
 import org.rascalmpl.util.locations.ColumnMaps;
 import org.rascalmpl.values.IRascalValueFactory;
@@ -86,12 +91,26 @@ public class CallHierarchy {
         this.exec = exec;
     }
 
+<<<<<<< HEAD
     public IConstructor direction(Direction dir) {
         switch (dir) {
             case INCOMING: return this.incoming;
             case OUTGOING: return this.outgoing;
             default: throw new IllegalArgumentException("Unknown call direction: " + dir.name().toLowerCase());
         }
+=======
+    @Override
+    CallHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, @Nullable String detail, @Nullable Object data) {
+        var item = new CallHierarchyItem(name, kind, uri, range, selectionRange);
+        item.setTags(tags);
+        if (detail != null) {
+            item.setDetail(detail);
+        }
+        if (data != null) {
+            item.setData(data);
+        }
+        return item;
+>>>>>>> 4d8704f57 (Tightened use of nulls)
     }
 
     public CallHierarchyItem toLSP(IConstructor cons, ColumnMaps columns) {
