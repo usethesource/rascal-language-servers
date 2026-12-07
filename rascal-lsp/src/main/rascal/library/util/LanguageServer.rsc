@@ -218,7 +218,7 @@ typical programming language concepts. Since these are all just `rel[loc, loc]` 
    * ((references)) point from definition and declarations sites to use sites
    * ((definition)) points from a use to the definition, but only if a value is associated there explicitly or implicitly.
    * ((declaration)) points from a use to the declaration, but only if a value is associated there explicitly or implicitly.
-   * ((typeDeclaration)) points from a use to the definition of its type
+   * ((typeDefinition)) points from a use to the definition of its type
    * ((implementation)) points from abstract declarations (interfaces, classes, function signatures) to more concrete realizations of those declarations.
 * `providesDocumentation` is deprecated. Use `providesHovers` instead.
 * In many languages declaration and definition refer to the same concept. But in some languages (like C for instance) you can declare a construct but not yet define it. For instance
