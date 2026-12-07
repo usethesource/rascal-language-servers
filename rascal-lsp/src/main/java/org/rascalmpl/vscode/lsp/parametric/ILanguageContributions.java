@@ -64,6 +64,8 @@ public interface ILanguageContributions {
     public InterruptibleFuture<IList> selectionRange(IList focus);
     public InterruptibleFuture<IList> prepareCallHierarchy(IList focus);
     public InterruptibleFuture<IList> incomingOutgoingCalls(IConstructor hierarchyItem, IConstructor direction);
+    public InterruptibleFuture<IList> prepareTypeHierarchy(IList focus);
+    public InterruptibleFuture<IList> superSubTypes(IConstructor hierarchyItem, IConstructor direction);
     public InterruptibleFuture<IList> formatting(IList input, IConstructor formattingOptions);
 
     public InterruptibleFuture<ISourceLocation> prepareRename(IList focus);
@@ -74,6 +76,7 @@ public interface ILanguageContributions {
     public CompletableFuture<IList> completionTriggerCharacters();
     public CompletableFuture<IList> parseCodeActions(String command);
     public CompletableFuture<IConstructor> parseCallHierarchyData(String data);
+    public CompletableFuture<IConstructor> parseTypeHierarchyData(String data);
 
     public CompletableFuture<Boolean> providesAnalysis();
     public CompletableFuture<Boolean> providesBuild();
@@ -92,6 +95,7 @@ public interface ILanguageContributions {
     public CompletableFuture<Boolean> providesDidRenameFiles();
     public CompletableFuture<Boolean> providesSelectionRange();
     public CompletableFuture<Boolean> providesCallHierarchy();
+    public CompletableFuture<Boolean> providesTypeHierarchy();
     public CompletableFuture<Boolean> providesCompletion();
     public CompletableFuture<Boolean> providesFormatting();
 

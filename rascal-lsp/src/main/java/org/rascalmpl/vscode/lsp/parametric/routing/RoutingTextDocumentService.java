@@ -93,6 +93,10 @@ import org.eclipse.lsp4j.SymbolInformation;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.eclipse.lsp4j.TextEdit;
 import org.eclipse.lsp4j.TypeDefinitionParams;
+import org.eclipse.lsp4j.TypeHierarchyItem;
+import org.eclipse.lsp4j.TypeHierarchyPrepareParams;
+import org.eclipse.lsp4j.TypeHierarchySubtypesParams;
+import org.eclipse.lsp4j.TypeHierarchySupertypesParams;
 import org.eclipse.lsp4j.WorkspaceEdit;
 import org.eclipse.lsp4j.WorkspaceFolder;
 import org.eclipse.lsp4j.jsonrpc.messages.Either;
@@ -313,6 +317,18 @@ public class RoutingTextDocumentService extends TextDocumentStateManager impleme
     }
 
     @Override
+    public CompletableFuture<List<TypeHierarchyItem>> typeHierarchySupertypes(
+            TypeHierarchySupertypesParams params) {
+        return route(Locations.toLoc(params.getItem().getUri()), TextDocumentService::typeHierarchySupertypes, params);
+    }
+
+    @Override
+    public CompletableFuture<List<TypeHierarchyItem>> typeHierarchySubtypes(
+            TypeHierarchySubtypesParams params) {
+        return route(Locations.toLoc(params.getItem().getUri()), TextDocumentService::typeHierarchySubtypes, params);
+    }
+
+    @Override
     public CompletableFuture<Either<List<CompletionItem>, CompletionList>> completion(CompletionParams position) {
         return route(position.getTextDocument(), TextDocumentService::completion, position);
     }
@@ -338,6 +354,11 @@ public class RoutingTextDocumentService extends TextDocumentStateManager impleme
     @Override
     public CompletableFuture<List<CallHierarchyItem>> prepareCallHierarchy(CallHierarchyPrepareParams params) {
         return route(params.getTextDocument(), TextDocumentService::prepareCallHierarchy, params);
+    }
+
+    @Override
+    public CompletableFuture<List<TypeHierarchyItem>> prepareTypeHierarchy(TypeHierarchyPrepareParams params) {
+        return route(params.getTextDocument(), TextDocumentService::prepareTypeHierarchy, params);
     }
 
     @Override
