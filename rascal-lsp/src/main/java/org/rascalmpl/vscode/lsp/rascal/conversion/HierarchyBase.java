@@ -86,7 +86,7 @@ public abstract class HierarchyBase<I> {
         this.exec = exec;
     }
 
-    abstract I createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, @Nullable Object data);
+    abstract I createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, @Nullable String detail, @Nullable Object data);
 
     abstract String getName(I item);
 

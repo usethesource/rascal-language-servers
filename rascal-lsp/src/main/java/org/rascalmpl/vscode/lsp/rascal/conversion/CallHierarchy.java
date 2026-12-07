@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 
 import org.checkerframework.checker.nullness.qual.NonNull;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.eclipse.lsp4j.CallHierarchyItem;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.SymbolKind;
@@ -53,7 +54,7 @@ public class CallHierarchy extends HierarchyBase<CallHierarchyItem> {
     }
 
     @Override
-    CallHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, Object data) {
+    CallHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, @Nullable String detail, @Nullable Object data) {
         var item = new CallHierarchyItem(name, kind, uri, range, selectionRange);
         item.setTags(tags);
         if (detail != null) {

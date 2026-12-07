@@ -28,6 +28,8 @@ package org.rascalmpl.vscode.lsp.rascal.conversion;
 
 import java.util.List;
 import java.util.concurrent.Executor;
+
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.SymbolKind;
 import org.eclipse.lsp4j.SymbolTag;
@@ -48,7 +50,7 @@ public class TypeHierarchy extends HierarchyBase<TypeHierarchyItem> {
     }
 
     @Override
-    TypeHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, String detail, Object data) {
+    TypeHierarchyItem createItem(String name, SymbolKind kind, String uri, Range range, Range selectionRange, List<SymbolTag> tags, @Nullable String detail, @Nullable Object data) {
         var item = new TypeHierarchyItem(name, kind, uri, range, selectionRange);
         item.setTags(tags);
         if (detail != null) {
