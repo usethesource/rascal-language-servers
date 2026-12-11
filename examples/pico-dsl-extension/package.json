@@ -10,13 +10,13 @@
     "Programming Languages"
   ],
   "activationEvents": [
-    "onLanguage:parametric-rascalmpl"
+    "onLanguage:pico"
   ],
   "main": "./dist/extension.js",
   "contributes": {
     "languages": [
       {
-        "id": "parametric-rascalmpl",
+        "id": "pico",
         "aliases": [
           "Pico"
         ],
@@ -28,7 +28,7 @@
     ],
     "grammars": [
       {
-        "language": "parametric-rascalmpl",
+        "language": "pico",
         "scopeName": "source.pico",
         "path": "./assets/pico.tmGrammar.json"
       }

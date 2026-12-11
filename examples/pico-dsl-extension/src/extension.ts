@@ -23,7 +23,7 @@ export function activate(context: vscode.ExtensionContext) {
 		vfs,
 		calcJarPath(context),
 		true,
-		"parametric-rascalmpl", // vscode language ID
+		"pico", // vscode language ID
 		"Pico", // vscode language Title (visible in the right bottom corner)
 		language);
 	// adding it to the subscriptions makes sure everything is closed down properly
