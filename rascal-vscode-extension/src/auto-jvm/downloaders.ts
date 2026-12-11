@@ -27,11 +27,11 @@
 import * as os from 'os';
 import * as path from 'path';
 import * as tar from 'tar';
-import {pipeline, Transform} from 'stream';
-import {promisify} from 'util';
-import * as fs from 'fs';
-import { mkdir } from 'fs/promises';
+import {pipeline} from 'stream/promises';
+import {createWriteStream} from 'fs';
+import * as fs from 'fs/promises';
 import * as yauzl from 'yauzl';
+import { buffer } from 'stream/consumers';
 
 type ProgressFunc = (percIncrement: number, message: string) => void;
 
@@ -60,7 +60,6 @@ export type CorrettoPlatforms = "macos" | "linux" | "windows";
 export type MSArchitectures = "x64" | "aarch64";
 export type MSPlatforms = "macOS" | "linux" | "windows";
 
-const ppipeline = promisify(pipeline);
 
 export function temurinSupported(_jdkVersion: number): boolean {
     switch(os.arch()) {
@@ -274,79 +273,54 @@ async function fetchUnpackTarGZ(url: string, subpath: string, mainJVMPath: strin
     if (!response.ok) {
         throw new Error(`unexpected response ${response.statusText}`);
     }
-    await mkdir(mainJVMPath, { recursive : true });
-    return new Promise((resolve, reject) => {
-        if (!response.body) {
-            reject(new Error("Empty body in response"));
-            return;
+    await fs.mkdir(mainJVMPath, { recursive : true });
+    if (!response.body) {
+        throw new Error("Empty body in response");
+    }
+    let detectedRootPath = "";
+    await tar.extract({
+        input: reportProgress(response, progress, 100, "Downloading and extracting tar"),
+        strip: strip,
+        cwd: mainJVMPath,
+        onEntry: e => {
+            if ((detectedRootPath === "" || detectedRootPath === ".") && e.path) {
+                detectedRootPath = e.path.split('/')[strip] ?? detectedRootPath;
+            }
         }
-        let detectedRootPath = "";
-        const size = Number(response.headers.get("Content-Length") || "0");
-        pipeline(response.body,
-            new Transform({
-                transform: function (chunk, _encoding, callback) {
-                    progress(100 * (chunk.length / size), "Downloading and extracting tar");
-                    this.push(chunk);
-                    callback();
-                }
-            }),
-            tar.extract({
-                cwd: mainJVMPath,
-                strip: strip,
-                onentry: e => {
-                    if ((detectedRootPath === "" || detectedRootPath === ".") && !e.meta) {
-                        detectedRootPath = e.path.split('/')[strip] ?? detectedRootPath;
-                    }
-                }
-            }), e => { if (e) { reject(e);}}
-        ).on("close", () => {
-            const jdkPath = path.join(mainJVMPath, detectedRootPath);
-            fs.createWriteStream(path.join(jdkPath, "rascal-auto-download")).close();
-            resolve(path.join(jdkPath, subpath));
-        }).on("error", e => {
-            reject(e);
-        });
-
     });
+    const jdkPath = path.join(mainJVMPath, detectedRootPath);
+    await fs.writeFile(path.join(jdkPath, "rascal-auto-download"),"");
+    return path.join(jdkPath, subpath);
 }
 
 
 
 
-async function streamToBuffer(response: Response, progress: ProgressFunc): Promise<Buffer> {
-    const size = Number(response.headers.get("Content-Length") || "0");
-    if (!response.body) {
+function reportProgress(response: Response, progress: ProgressFunc, progressPart: number, progressMessage: string) {
+    const body = response.body;
+    if (!body) {
         throw new Error("Missing body in responds");
     }
+    const size = Number(response.headers.get("Content-Length") || "0");
+    if (size === 0) {
+        progress(progressPart / 2, progressMessage);
+        return body;
+    }
+    return body.pipeThrough(new TransformStream<Uint8Array>({
+        transform(chunk, controller) {
+            progress(progressPart * (chunk.length / size), progressMessage);
+            controller.enqueue(chunk);
+        }
+    }));
+}
+
+async function streamToBuffer(response: Response, progress: ProgressFunc): Promise<Buffer> {
     if (!response.ok) {
         throw new Error("Response was incorrect: " + response.statusText);
     }
-    if (size === 0) {
-        try {
-            return Buffer.from(new Uint8Array(await response.arrayBuffer()));
-        }
-        finally {
-            progress(50, "Downloaded zip");
-        }
-    }
-    const body = response.body.getReader();
-    const data = Buffer.alloc(size);
-    let written = 0;
-    while (written < size) {
-        const chunk = await body.read();
-        if (chunk.value) {
-            const wrote = Buffer.from((<Uint8Array>chunk.value)).copy(data, written, 0);
-            progress(50 * (wrote / size), "Downloading zip");
-            written += wrote;
-        }
-        if (chunk.done) {
-            break;
-        }
-    }
-    return data;
+    return buffer(reportProgress(response, progress, 50, "Downloading zip"));
 }
 
-const zipFromBuffer = promisify<Buffer, yauzl.Options, yauzl.ZipFile | undefined>(yauzl.fromBuffer);
 
 // unpack zip and detect root folder
 async function fetchUnpackZipInMemory(url: string, subpath: string, mainJVMPath: string, progress: ProgressFunc): Promise<string> {
@@ -356,47 +330,31 @@ async function fetchUnpackZipInMemory(url: string, subpath: string, mainJVMPath:
     }
 
     const zipFileInMemory = await streamToBuffer(response, progress);
-    await mkdir(mainJVMPath, { recursive : true });
-    const zipFile = await zipFromBuffer(zipFileInMemory, {lazyEntries: true, autoClose: true});
+    await fs.mkdir(mainJVMPath, { recursive : true });
+    const zipFile = await yauzl.fromBufferPromise(zipFileInMemory, { lazyEntries: true, autoClose: true });
     if (!zipFile) {
         throw new Error("Error opening zip file from stream");
     }
-    return new Promise((resolve, reject) => {
-        let detectedRootPath = "";
-        // eslint-disable-next-line @typescript-eslint/no-misused-promises
-        zipFile.on("entry", async (entry: yauzl.Entry) => {
-            progress(50 / zipFile.entryCount, "Unpacking zip file");
+    let detectedRootPath = "";
+    for await (const entry of zipFile.eachEntry()) {
+        progress(50 / zipFile.entryCount, "Unpacking zip file");
 
-            if (detectedRootPath === "" && entry.fileName.includes('/')) {
-                detectedRootPath = entry.fileName.split('/')[0] ?? detectedRootPath;
-            }
-            const destFile = path.join(mainJVMPath, entry.fileName);
-            await mkdir(path.dirname(destFile), {recursive: true});
-            const mode = (entry.externalFileAttributes >> 16) & 0xFFFF;
-            if ((mode & 0xF000) === 0x4000 || entry.fileName.endsWith('/')) {
-                zipFile.readEntry(); // skip directory entries
-                return;
-            }
-            const readStream = await promisify(zipFile.openReadStream.bind(zipFile))(entry);
-            if (!readStream) {
-                reject("Error opening stream: " + entry.fileName);
-                zipFile.close();
-                return;
-            }
-            await ppipeline(readStream, fs.createWriteStream(destFile));
+        if (detectedRootPath === "" && entry.fileName.includes('/')) {
+            detectedRootPath = entry.fileName.split('/')[0] ?? detectedRootPath;
+        }
 
+        const destFile = path.join(mainJVMPath, entry.fileName);
+        await fs.mkdir(path.dirname(destFile), {recursive: true});
+        const mode = (entry.externalFileAttributes >> 16) & 0xFFFF;
+        if ((mode & 0xF000) === 0x4000 || entry.fileName.endsWith('/')) {
+            continue;
+        }
 
+        await pipeline(await zipFile.openReadStreamPromise(entry), createWriteStream(destFile));
+    }
+    zipFile.close();
 
-            zipFile.readEntry(); // continue to next entry
-        });
-
-        zipFile.on("error", (e) => reject(e));
-        zipFile.on("end", () => {
-            const jdkPath = path.join(mainJVMPath, detectedRootPath);
-            fs.createWriteStream(path.join(jdkPath, "rascal-auto-download")).close();
-            resolve(path.join(jdkPath, subpath));
-        });
-
-        zipFile.readEntry(); // start chain
-    });
+    const jdkPath = path.join(mainJVMPath, detectedRootPath);
+    await fs.writeFile(path.join(jdkPath, "rascal-auto-download"), "");
+    return path.join(jdkPath, subpath);
 }
