@@ -74,40 +74,37 @@ tuple[set[loc], set[loc], set[loc]] findOccurrenceFilesUnchecked(set[Define] _:{
         }
     } catch _: {;}
 
-    for (loc f <- getSourceFiles(r)) {
-        mtree = getTree(f);
-
+    for (loc f <- getSourceFiles(r), start[Module] m := getTree(f)) {
         bool markedNew = false;
         bool markedUse = false;
-        if(Module m := mtree.top){
-            top-down-break visit (m.header.imports) {
-                case modNameTree: {
-                    // Import of exact module name
+
+        top-down-break visit (m.top.header.imports) {
+            case modNameTree: {
+                // Import of exact module name
+                useFiles += f;
+                markedUse = true;
+            }
+        }
+        bottom-up-break visit(m.top) {
+            case QualifiedName qn: {
+                // Import of redundantly escaped module name
+                qnSize = size(asNames(qn));
+                if (!markedUse && qnSize == modNameNumberOfNames && modName == normalizeEscaping("<qn>")) {
                     useFiles += f;
                     markedUse = true;
                 }
-            }
-            bottom-up-break visit(m) {
-                case QualifiedName qn: {
-                    // Import of redundantly escaped module name
-                    qnSize = size(asNames(qn));
-                    if (!markedUse && qnSize == modNameNumberOfNames && modName == normalizeEscaping("<qn>")) {
+                else if (qnSize == modNameNumberOfNames + 1 || qnSize == newModNameNumberOfNames + 1
+                    , just(<qualPref, _>) := qualifiedPrefix(qn)) {
+                    if (!markedUse && qualPref == modName) {
                         useFiles += f;
                         markedUse = true;
                     }
-                    else if (qnSize == modNameNumberOfNames + 1 || qnSize == newModNameNumberOfNames + 1
-                        , just(<qualPref, _>) := qualifiedPrefix(qn)) {
-                        if (!markedUse && qualPref == modName) {
-                            useFiles += f;
-                            markedUse = true;
-                        }
-                        else if (!markedNew && qualPref == newModName) {
-                            newFiles += f;
-                            markedNew = true;
-                        }
+                    else if (!markedNew && qualPref == newModName) {
+                        newFiles += f;
+                        markedNew = true;
                     }
-                    if (markedUse && markedNew) continue;
                 }
+                if (markedUse && markedNew) continue;
             }
         }
     }
