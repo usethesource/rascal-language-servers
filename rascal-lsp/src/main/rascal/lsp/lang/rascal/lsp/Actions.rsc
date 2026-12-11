@@ -138,7 +138,7 @@ list[CodeAction] toplevelCodeActions(Toplevel t:
 default list[CodeAction] toplevelCodeActions(Toplevel _) = [];
 
 @synopsis{Evaluates all commands and quickfixes produced by ((rascalCodeActions)) and the type-checker}
-default value evaluateRascalCommand(Command _) =  ("result" : false);
+default value evaluateRascalCommand(lang::rascal::lsp::Actions::Command _) =  ("result" : false);
 
 value evaluateRascalCommand(visualImportGraphCommand(PathConfig pcfg)) {
     importGraph(pcfg);
