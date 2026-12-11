@@ -26,10 +26,9 @@
  */
 package org.rascalmpl.vscode.lsp.parametric;
 
-
-import com.google.gson.GsonBuilder;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.rascalmpl.vscode.lsp.BaseLanguageServer;
+import org.rascalmpl.vscode.lsp.parametric.LanguageRegistry.DedicatedLanguageParameter;
 import org.rascalmpl.vscode.lsp.parametric.LanguageRegistry.LanguageParameter;
 
 public class ParametricLanguageServer extends BaseLanguageServer {
@@ -50,7 +49,7 @@ public class ParametricLanguageServer extends BaseLanguageServer {
 
     public static class ServerArgs {
         private int port = 9999;
-        private @Nullable LanguageParameter dedicatedLanguage = null;
+        private @Nullable DedicatedLanguageParameter dedicatedLanguage = null;
         private boolean exitWhenEmpty = false;
 
         public int getPort() {
@@ -61,11 +60,11 @@ public class ParametricLanguageServer extends BaseLanguageServer {
             this.port = port;
         }
 
-        public @Nullable LanguageParameter getDedicatedLanguage() {
+        public @Nullable DedicatedLanguageParameter getDedicatedLanguage() {
             return dedicatedLanguage;
         }
 
-        public void setDedicatedLanguage(LanguageParameter dedicatedLanguage) {
+        public void setDedicatedLanguage(DedicatedLanguageParameter dedicatedLanguage) {
             this.dedicatedLanguage = dedicatedLanguage;
         }
 
@@ -92,7 +91,7 @@ public class ParametricLanguageServer extends BaseLanguageServer {
                     break;
                 default:
                     if (serverArgs.getDedicatedLanguage() == null) {
-                        serverArgs.setDedicatedLanguage(new GsonBuilder().create().fromJson(args[i], LanguageParameter.class));
+                        serverArgs.setDedicatedLanguage(DedicatedLanguageParameter.fromJson(args[i]));
                     }
                     break;
             }

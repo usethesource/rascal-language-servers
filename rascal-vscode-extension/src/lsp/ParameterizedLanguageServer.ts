@@ -34,6 +34,7 @@ import { VSCodeFileSystemInRascal } from '../fs/VSCodeFileSystemInRascal';
 export class ParameterizedLanguageServer implements vscode.Disposable {
     private readonly registeredFileExtensions:Map<string, Set<string>> = new Map();
     private parametricClient: Promise<BaseLanguageClient> | undefined = undefined;
+    private dedicatedLanguage: DedicatedLanguageParameter | undefined;
 
     constructor(
         context: vscode.ExtensionContext,
@@ -42,7 +43,7 @@ export class ParameterizedLanguageServer implements vscode.Disposable {
         private readonly deployMode = true,
         private readonly languageId = 'parametric-rascalmpl',
         private readonly title = 'Language Parametric Rascal Language Server',
-        private readonly dedicatedLanguage: LanguageParameter | undefined = undefined
+        dedicatedLanguage: LanguageParameter | undefined = undefined
     ) {
         if (dedicatedLanguage === undefined) {
             // if we are not a dedicated instance, we have to monitor files being opened up and assign our own language ID
@@ -62,6 +63,7 @@ export class ParameterizedLanguageServer implements vscode.Disposable {
             }));
         }
         else {
+            this.dedicatedLanguage = {...dedicatedLanguage, id: languageId};
             // trigger creating of dedicated instance
             void this.getLanguageClient();
         }
@@ -166,6 +168,14 @@ export interface LanguageParameter {
      * such that when we drop support for this feature, your DSLs will continue to work.
      * */
     precompiledParser?: ParserSpecification;
+}
+
+/**
+ * Define a dedicated DSL that has its own LSP server
+ */
+export interface DedicatedLanguageParameter extends LanguageParameter {
+    /** id of the language */
+    id: string;
 }
 
 /**

@@ -36,6 +36,8 @@ import org.eclipse.lsp4j.jsonrpc.services.JsonRequest;
 import org.eclipse.lsp4j.jsonrpc.services.JsonSegment;
 import org.rascalmpl.values.IRascalValueFactory;
 
+import com.google.gson.GsonBuilder;
+
 import io.usethesource.vallang.IConstructor;
 import io.usethesource.vallang.ISet;
 import io.usethesource.vallang.ISourceLocation;
@@ -134,6 +136,7 @@ public interface LanguageRegistry {
                 null
             );
         }
+
         private static String[] getArray(IConstructor language, int position) {
             return ((ISet) language.get(position))
                 .stream()
@@ -143,6 +146,24 @@ public interface LanguageRegistry {
 
         private static String getString(IConstructor language, int position) {
             return ((IString) language.get(position)).getValue();
+        }
+    }
+
+    public static class DedicatedLanguageParameter extends LanguageParameter {
+        private final String id;
+
+        public DedicatedLanguageParameter(String pathConfig, String name, String[] extensions, String mainModule,
+                String mainFunction, @Nullable ParserSpecification precompiledParser, String id) {
+            super(pathConfig, name, extensions, mainModule, mainFunction, precompiledParser);
+            this.id = id;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public static DedicatedLanguageParameter fromJson(String json) {
+            return new GsonBuilder().create().fromJson(json, DedicatedLanguageParameter.class);
         }
     }
 
