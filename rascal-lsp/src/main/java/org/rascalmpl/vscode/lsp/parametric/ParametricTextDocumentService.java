@@ -136,6 +136,7 @@ import org.rascalmpl.vscode.lsp.IBaseTextDocumentService;
 import org.rascalmpl.vscode.lsp.TextDocumentState;
 import org.rascalmpl.vscode.lsp.TextDocumentStateManager;
 import org.rascalmpl.vscode.lsp.model.DiagnosticsReporter;
+import org.rascalmpl.vscode.lsp.parametric.LanguageRegistry.DedicatedLanguageParameter;
 import org.rascalmpl.vscode.lsp.parametric.LanguageRegistry.LanguageParameter;
 import org.rascalmpl.vscode.lsp.parametric.capabilities.CapabilityRegistration;
 import org.rascalmpl.vscode.lsp.parametric.capabilities.DynamicServerCapabilities;
@@ -210,8 +211,8 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
             tf.abstractDataType(typeStore, "FileSystemChange"), "renamed", tf.sourceLocationType(), "from",
             tf.sourceLocationType(), "to");
 
-    public ParametricTextDocumentService(ExecutorService exec, @Nullable LanguageParameter dedicatedLanguage, boolean exitWhenEmpty) {
-        super(LANGUAGE_ID);
+    public ParametricTextDocumentService(ExecutorService exec, @Nullable DedicatedLanguageParameter dedicatedLanguage, boolean exitWhenEmpty) {
+        super(dedicatedLanguage == null ? LANGUAGE_ID : dedicatedLanguage.getId());
 
         this.exec = exec;
         this.exitWhenEmpty = exitWhenEmpty;
@@ -238,12 +239,12 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
     public void initializeServerCapabilities(ClientCapabilities clientCapabilities, final ServerCapabilities result) {
         // Since the initialize request is the very first request after connecting, we can initialize the capabilities here
         // https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#initialize
-        dynamicCapabilities = initializeDynamicServerCapabilities(availableClient(), dedicatedLanguageName, exec, clientCapabilities, result);
+        dynamicCapabilities = initializeDynamicServerCapabilities(availableClient(), getLanguageId(), dedicatedLanguageName, exec, clientCapabilities, result);
         initializeStaticServerCapabilities(result);
     }
 
-    public static CapabilityRegistration initializeDynamicServerCapabilities(LanguageClient client, @Nullable String dedicatedLanguageName, ExecutorService exec, ClientCapabilities clientCapabilities, ServerCapabilities result) {
-        var dynamicCapabilities = new CapabilityRegistration(LANGUAGE_ID, client, exec, clientCapabilities, DynamicServerCapabilities.parametric(getRascalMetaCommandName(dedicatedLanguageName)));
+    public static CapabilityRegistration initializeDynamicServerCapabilities(LanguageClient client, String dedicatedLanguageId, String dedicatedLanguageName, ExecutorService exec, ClientCapabilities clientCapabilities, ServerCapabilities result) {
+        var dynamicCapabilities = new CapabilityRegistration(dedicatedLanguageId, client, exec, clientCapabilities, DynamicServerCapabilities.parametric(getRascalMetaCommandName(dedicatedLanguageName)));
         dynamicCapabilities.registerStaticCapabilities(result);
         return dynamicCapabilities;
     }

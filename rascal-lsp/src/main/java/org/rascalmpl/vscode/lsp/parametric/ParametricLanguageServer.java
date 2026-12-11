@@ -49,7 +49,7 @@ public class ParametricLanguageServer extends BaseLanguageServer {
 
     public static class ServerArgs {
         private int port = 9999;
-        private @Nullable LanguageParameter dedicatedLanguage = null;
+        private @Nullable DedicatedLanguageParameter dedicatedLanguage = null;
         private boolean exitWhenEmpty = false;
 
         public int getPort() {
@@ -60,11 +60,11 @@ public class ParametricLanguageServer extends BaseLanguageServer {
             this.port = port;
         }
 
-        public @Nullable LanguageParameter getDedicatedLanguage() {
+        public @Nullable DedicatedLanguageParameter getDedicatedLanguage() {
             return dedicatedLanguage;
         }
 
-        public void setDedicatedLanguage(LanguageParameter dedicatedLanguage) {
+        public void setDedicatedLanguage(DedicatedLanguageParameter dedicatedLanguage) {
             this.dedicatedLanguage = dedicatedLanguage;
         }
 
