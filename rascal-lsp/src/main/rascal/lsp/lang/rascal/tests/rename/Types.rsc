@@ -167,7 +167,7 @@ test bool dataTypesInIIModuleStructure() = testRenameOccurrences({
                                                                         'bool func(Foo foo) = foo == g();", {})
 }, oldName = "Foo", newName = "Bar");
 
-test bool asRoleType() = testRenameOccurrences({0, 1}, "
+test bool asRoleType() = testRenameOccurrences({0, 1, 2}, "
     'str s = \"foobar\";
     'if (t := [Foo] s) {
     '   Foo u = t;
