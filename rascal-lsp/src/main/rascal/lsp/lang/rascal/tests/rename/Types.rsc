@@ -168,11 +168,11 @@ test bool dataTypesInIIModuleStructure() = testRenameOccurrences({
 }, oldName = "Foo", newName = "Bar");
 
 test bool asRoleType() = testRenameOccurrences({0, 1}, "
-    'str s = \"text\";
+    'str s = \"foobar\";
     'if (t := [Foo] s) {
-    '   str u = t;
+    '   Foo u = t;
     '}
-", decls = "alias Foo = str;"
+", decls = "syntax Foo = \"foobar\";"
 , oldName = "Foo", newName = "Bar");
 
 test bool sameIdRoleOnly() = testRenameOccurrences({
