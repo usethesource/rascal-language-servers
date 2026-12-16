@@ -244,8 +244,8 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
         initializeStaticServerCapabilities(result);
     }
 
-    public static CapabilityRegistration initializeDynamicServerCapabilities(LanguageClient client, String dedicatedLanguageId, String dedicatedLanguageName, ExecutorService exec, ClientCapabilities clientCapabilities, ServerCapabilities result) {
-        var dynamicCapabilities = new CapabilityRegistration(dedicatedLanguageId, client, exec, clientCapabilities, DynamicServerCapabilities.parametric(getRascalMetaCommandName(dedicatedLanguageName)));
+    public static CapabilityRegistration initializeDynamicServerCapabilities(LanguageClient client, String languageId, String dedicatedLanguageName, ExecutorService exec, ClientCapabilities clientCapabilities, ServerCapabilities result) {
+        var dynamicCapabilities = new CapabilityRegistration(languageId, client, exec, clientCapabilities, DynamicServerCapabilities.parametric(getRascalMetaCommandName(dedicatedLanguageName)));
         dynamicCapabilities.registerStaticCapabilities(result);
         return dynamicCapabilities;
     }
