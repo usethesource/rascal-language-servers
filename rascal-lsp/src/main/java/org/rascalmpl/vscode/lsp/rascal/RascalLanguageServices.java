@@ -113,6 +113,7 @@ public class RascalLanguageServices {
     private final IConstructor startModuleConstructor = VF.constructor(RascalValueFactory.Symbol_Start, VF.constructor(RascalValueFactory.Symbol_Sort, VF.string("Module")));
     private final Type startModuleType = RascalTypeFactory.getInstance().nonTerminalType(startModuleConstructor);
     private final Type getParseTreeType = tf.functionType(startModuleType, tf.tupleType(tf.sourceLocationType()), tf.tupleEmpty());
+    private final ITuple emptyEdits = VF.tuple(VF.list(), VF.set());
 
     private final ExecutorService exec;
 
@@ -362,18 +363,17 @@ public class RascalLanguageServices {
                 }
                 throw e;
             }
-        }, VF.tuple(VF.list(), VF.map()), exec, false, client);
+        }, emptyEdits, exec, false, client);
     }
 
     public InterruptibleFuture<ITuple> getModuleRenames(IList fileRenames, Set<ISourceLocation> workspaceFolders) {
-        var emptyResult = VF.tuple(VF.list(), VF.map());
         if (fileRenames.isEmpty()) {
-            return InterruptibleFuture.completedFuture(emptyResult, exec);
+            return InterruptibleFuture.completedFuture(emptyEdits, exec);
         }
 
         return runEvaluator("Rascal module rename", semanticEvaluator, eval ->
             (ITuple) eval.call("rascalRenameModule", fileRenames, filterRascalProjects(workspaceFolders), makePathConfigGetter(eval))
-        , emptyResult, exec, false, client);
+        , emptyEdits, exec, false, client);
     }
 
     public InterruptibleFuture<IList> newModuleTemplates(IList newFiles) {
