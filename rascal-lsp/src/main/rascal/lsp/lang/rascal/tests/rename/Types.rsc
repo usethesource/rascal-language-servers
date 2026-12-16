@@ -167,12 +167,12 @@ test bool dataTypesInIIModuleStructure() = testRenameOccurrences({
                                                                         'bool func(Foo foo) = foo == g();", {})
 }, oldName = "Foo", newName = "Bar");
 
-test bool asRoleType() = testRenameOccurrences({0, 1}, "
-    'str s = \"text\";
+test bool asRoleType() = testRenameOccurrences({0, 1, 2}, "
+    'str s = \"foobar\";
     'if (t := [Foo] s) {
-    '   str u = t;
+    '   Foo u = t;
     '}
-", decls = "alias Foo = str;"
+", decls = "syntax Foo = \"foobar\";"
 , oldName = "Foo", newName = "Bar");
 
 test bool sameIdRoleOnly() = testRenameOccurrences({
