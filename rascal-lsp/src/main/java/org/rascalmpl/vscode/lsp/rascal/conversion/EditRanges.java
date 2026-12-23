@@ -35,45 +35,31 @@ import org.rascalmpl.util.locations.ColumnMaps;
 import org.rascalmpl.values.IRascalValueFactory;
 import org.rascalmpl.vscode.lsp.util.locations.Locations;
 
-import io.usethesource.vallang.IConstructor;
 import io.usethesource.vallang.IList;
 import io.usethesource.vallang.ISourceLocation;
 import io.usethesource.vallang.IString;
+import io.usethesource.vallang.ITuple;
 import io.usethesource.vallang.IValueFactory;
-import io.usethesource.vallang.type.Type;
-import io.usethesource.vallang.type.TypeFactory;
-import io.usethesource.vallang.type.TypeStore;
 
 public class EditRanges {
-    private static final String ADT_EDIT_RANGES = "EditRanges";
-    private static final String CONS_EDIT_RANGES = "editRanges";
-    private static final String FIELD_RANGES = "ranges";
-    private static final String FIELD_WORD_PATTERN = "wordPattern";
+    public static ITuple empty() {
+        IValueFactory vf = IRascalValueFactory.getInstance();
 
-    public static IConstructor empty() {
-        IValueFactory vf = IRascalValueFactory.getInstance(); // or ValueFactoryFactory.getValueFactory()
-        TypeFactory tf = TypeFactory.getInstance();
-        TypeStore store = new TypeStore();
-
-        Type editingRangesAdt = tf.abstractDataType(store, ADT_EDIT_RANGES);
-        Type editingRangesCons = tf.constructor(store, editingRangesAdt, CONS_EDIT_RANGES,
-                tf.listType(tf.sourceLocationType()), FIELD_RANGES,
-                tf.stringType(), FIELD_WORD_PATTERN);
-
-        return vf.constructor(editingRangesCons,
-                vf.list(), // empty list of locs
-                vf.string("")); // empty word pattern
+        return vf.tuple(
+            vf.list(),        // empty list of locs
+            vf.string("")     // empty word pattern
+        );
     }
 
-    public static LinkedEditingRanges toLSP(IConstructor editingRange, final ColumnMaps columnMaps) {
-        String wordPattern = ((IString) editingRange.get(FIELD_WORD_PATTERN)).getValue();
+    public static LinkedEditingRanges toLSP(ITuple editingRange, final ColumnMaps columnMaps) {
+        IList ranges = (IList) editingRange.get(0);
+        String wordPattern = ((IString) editingRange.get(1)).getValue();
 
-        List<Range> ranges = new ArrayList<>();
-        for (var loc : (IList) editingRange.get(FIELD_RANGES)) {
-            ranges.add(Locations.toRange((ISourceLocation) loc, columnMaps));
+        List<Range> rangeList = new ArrayList<>();
+        for (var loc : ranges) {
+            rangeList.add(Locations.toRange((ISourceLocation) loc, columnMaps));
         }
 
-        return new LinkedEditingRanges(ranges, wordPattern);
+        return new LinkedEditingRanges(rangeList, wordPattern);
     }
-
 }

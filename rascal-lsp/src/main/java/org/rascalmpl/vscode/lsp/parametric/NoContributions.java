@@ -216,7 +216,7 @@ public class NoContributions implements ILanguageContributions {
     }
 
     @Override
-    public InterruptibleFuture<IConstructor> linkedEditing(IList input) {
+    public InterruptibleFuture<ITuple> linkedEditing(IList input) {
         return interruptible(EditRanges.empty());
     }
 

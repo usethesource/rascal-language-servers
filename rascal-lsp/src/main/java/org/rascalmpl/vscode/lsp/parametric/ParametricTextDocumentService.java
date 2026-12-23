@@ -821,7 +821,7 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
             .thenCompose(tree ->
                 contrib.linkedEditing(TreeSearch.computeFocusList(tree, loc.getBeginLine(), loc.getBeginColumn()))
                   .get())
-            .thenApply(editRanges -> EditRanges.toLSP((IConstructor) editRanges, getColumnMaps())), LinkedEditingRanges::new);
+            .thenApply(editRanges -> EditRanges.toLSP((ITuple) editRanges, getColumnMaps())), LinkedEditingRanges::new);
     }
 
     private CompletableFuture<IList> computeCodeActions(final ILanguageContributions contribs, final int startLine, final int startColumn, ITree tree) {

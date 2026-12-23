@@ -387,7 +387,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     }
 
     @Override
-    public InterruptibleFuture<IConstructor> linkedEditing(IList focus) {
+    public InterruptibleFuture<ITuple> linkedEditing(IList focus) {
         return flatten(linkedEditing, c -> c.linkedEditing(focus));
     }
 

@@ -65,7 +65,7 @@ public interface ILanguageContributions {
     public InterruptibleFuture<IList> prepareCallHierarchy(IList focus);
     public InterruptibleFuture<IList> incomingOutgoingCalls(IConstructor hierarchyItem, IConstructor direction);
     public InterruptibleFuture<IList> formatting(IList input, IConstructor formattingOptions);
-    public InterruptibleFuture<IConstructor> linkedEditing(IList focus);
+    public InterruptibleFuture<ITuple> linkedEditing(IList focus);
 
     public InterruptibleFuture<ISourceLocation> prepareRename(IList focus);
     public InterruptibleFuture<ITuple> rename(IList focus, String name);

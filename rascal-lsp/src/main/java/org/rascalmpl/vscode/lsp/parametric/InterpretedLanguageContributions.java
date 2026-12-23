@@ -527,7 +527,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     }
 
     @Override
-    public InterruptibleFuture<IConstructor> linkedEditing(IList focus) {
+    public InterruptibleFuture<ITuple> linkedEditing(IList focus) {
         debug(LanguageContributions.LINKED_EDITING, focus.size());
         return execFunction(LanguageContributions.LINKED_EDITING, linkedEditing, EditRanges.empty(), focus);
     }
