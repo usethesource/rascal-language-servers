@@ -307,12 +307,10 @@ public class PathConfigs {
     private void registerMavenWatches(URIResolverRegistry reg, ISourceLocation projectRoot) throws IOException {
         var mainPom = URIUtil.getChildLocation(projectRoot, "pom.xml");
         updater.watchFile(projectRoot, mainPom);
-        if (reg.exists(mainPom)) {
-            if (hasParentSection(reg, mainPom)) {
-                var parentPom = URIUtil.getChildLocation(URIUtil.getParentLocation(projectRoot), "pom.xml");
-                if (!mainPom.equals(parentPom) && reg.exists(parentPom)) {
-                    updater.watchFile(projectRoot, parentPom);
-                }
+        if (reg.exists(mainPom) && hasParentSection(reg, mainPom)) {
+            var parentPom = URIUtil.getChildLocation(URIUtil.getParentLocation(projectRoot), "pom.xml");
+            if (!mainPom.equals(parentPom) && reg.exists(parentPom)) {
+                updater.watchFile(projectRoot, parentPom);
             }
         }
     }
