@@ -69,6 +69,7 @@ import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionList;
 import org.eclipse.lsp4j.CompletionParams;
 import org.eclipse.lsp4j.CreateFilesParams;
+import org.eclipse.lsp4j.DeclarationParams;
 import org.eclipse.lsp4j.DefinitionParams;
 import org.eclipse.lsp4j.DeleteFilesParams;
 import org.eclipse.lsp4j.DidChangeTextDocumentParams;
@@ -115,6 +116,7 @@ import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.eclipse.lsp4j.TextDocumentItem;
 import org.eclipse.lsp4j.TextDocumentSyncKind;
 import org.eclipse.lsp4j.TextEdit;
+import org.eclipse.lsp4j.TypeDefinitionParams;
 import org.eclipse.lsp4j.WorkspaceEdit;
 import org.eclipse.lsp4j.WorkspaceFolder;
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException;
@@ -135,6 +137,7 @@ import org.rascalmpl.vscode.lsp.IBaseTextDocumentService;
 import org.rascalmpl.vscode.lsp.TextDocumentState;
 import org.rascalmpl.vscode.lsp.TextDocumentStateManager;
 import org.rascalmpl.vscode.lsp.model.DiagnosticsReporter;
+import org.rascalmpl.vscode.lsp.parametric.LanguageRegistry.DedicatedLanguageParameter;
 import org.rascalmpl.vscode.lsp.parametric.LanguageRegistry.LanguageParameter;
 import org.rascalmpl.vscode.lsp.parametric.capabilities.CapabilityRegistration;
 import org.rascalmpl.vscode.lsp.parametric.capabilities.DynamicServerCapabilities;
@@ -209,8 +212,8 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
             tf.abstractDataType(typeStore, "FileSystemChange"), "renamed", tf.sourceLocationType(), "from",
             tf.sourceLocationType(), "to");
 
-    public ParametricTextDocumentService(ExecutorService exec, @Nullable LanguageParameter dedicatedLanguage, boolean exitWhenEmpty) {
-        super(LANGUAGE_ID);
+    public ParametricTextDocumentService(ExecutorService exec, @Nullable DedicatedLanguageParameter dedicatedLanguage, boolean exitWhenEmpty) {
+        super(dedicatedLanguage == null ? LANGUAGE_ID : dedicatedLanguage.getId());
 
         this.exec = exec;
         this.exitWhenEmpty = exitWhenEmpty;
@@ -237,12 +240,12 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
     public void initializeServerCapabilities(ClientCapabilities clientCapabilities, final ServerCapabilities result) {
         // Since the initialize request is the very first request after connecting, we can initialize the capabilities here
         // https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#initialize
-        dynamicCapabilities = initializeDynamicServerCapabilities(availableClient(), dedicatedLanguageName, exec, clientCapabilities, result);
+        dynamicCapabilities = initializeDynamicServerCapabilities(availableClient(), getLanguageId(), dedicatedLanguageName, exec, clientCapabilities, result);
         initializeStaticServerCapabilities(result);
     }
 
-    public static CapabilityRegistration initializeDynamicServerCapabilities(LanguageClient client, @Nullable String dedicatedLanguageName, ExecutorService exec, ClientCapabilities clientCapabilities, ServerCapabilities result) {
-        var dynamicCapabilities = new CapabilityRegistration(LANGUAGE_ID, client, exec, clientCapabilities, DynamicServerCapabilities.parametric(getRascalMetaCommandName(dedicatedLanguageName)));
+    public static CapabilityRegistration initializeDynamicServerCapabilities(LanguageClient client, String languageId, String dedicatedLanguageName, ExecutorService exec, ClientCapabilities clientCapabilities, ServerCapabilities result) {
+        var dynamicCapabilities = new CapabilityRegistration(languageId, client, exec, clientCapabilities, DynamicServerCapabilities.parametric(getRascalMetaCommandName(dedicatedLanguageName)));
         dynamicCapabilities.registerStaticCapabilities(result);
         return dynamicCapabilities;
     }
@@ -831,6 +834,28 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
                 logger.debug("Definitions: {}", d);
                 return d;
             })
+            .thenApply(Either::forLeft)
+            , () -> Either.forLeft(Collections.emptyList()));
+    }
+
+    @Override
+    public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> declaration(DeclarationParams params) {
+        logger.debug("Declaration: {} at {}", params.getTextDocument(), params.getPosition());
+        return recoverExceptions(
+            lookup(ParametricSummary::declarations, params.getTextDocument(), params.getPosition())
+            .thenApply(d -> {
+                logger.debug("Declarations: {}", d);
+                return d;
+            })
+            .thenApply(Either::forLeft)
+            , () -> Either.forLeft(Collections.emptyList()));
+    }
+
+    @Override
+    public CompletableFuture<Either<List<? extends Location>, List<? extends LocationLink>>> typeDefinition(TypeDefinitionParams params) {
+        logger.debug("TypeDefinition: {} at {}", params.getTextDocument(), params.getPosition());
+        return recoverExceptions(
+            lookup(ParametricSummary::typeDefinitions, params.getTextDocument(), params.getPosition())
             .thenApply(Either::forLeft)
             , () -> Either.forLeft(Collections.emptyList()));
     }

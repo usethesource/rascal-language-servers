@@ -14,7 +14,7 @@
     "color": "#ffffff",
     "theme": "light"
   },
-  "version": "0.14.1-head",
+  "version": "0.15.0-head",
   "engines": {
     "vscode": "^1.123.0",
     "node": ">=24.15.0"
@@ -343,8 +343,8 @@
   },
   "dependencies": {
     "jsonc-parser": "3.x",
-    "tar": "7.x",
-    "vscode-languageclient": "10.x",
+    "tar": "8.x",
+    "vscode-languageclient": "12.x",
     "yauzl": "3.x"
   },
   "devDependencies": {

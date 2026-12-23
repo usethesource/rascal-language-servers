@@ -91,6 +91,10 @@ public abstract class TextDocumentStateManager implements ITextDocumentStateMana
         return unknownFileError(Locations.toLoc(doc), data);
     }
 
+    public String getLanguageId() {
+        return languageId;
+    }
+
     public String getContents(ISourceLocation file) {
         file = file.top();
         var ideState = files.get(file);
