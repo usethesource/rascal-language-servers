@@ -810,7 +810,7 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
 
     @Override
     public CompletableFuture<LinkedEditingRanges> linkedEditingRange(LinkedEditingRangeParams params) {
-        logger.debug("Document highlight: {}", params);
+        logger.debug("Linked editing: {}", params);
 
         final var loc = Locations.setPosition(Locations.toLoc(params.getTextDocument()), params.getPosition(), getColumnMaps());
         final var contrib = contributions(loc);
