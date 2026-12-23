@@ -412,4 +412,13 @@ describe('IDE', function () {
             await ide.revertOpenChanges();
         }
     });
+
+    it.only("open project files are not redirected to LSP in the REPL", async() => {
+        await ide.openModule(TestWorkspace.importerFile);
+        const repl = new RascalREPL(bench, driver);
+        await repl.start();
+        await repl.execute('import IO;');
+        await repl.execute('resolveLocation(|project://test-project/src/main/rascal/Importer.rsc|)');
+        expect(repl.lastOutput).not.matches(/lsp+file/);
+    });
 });
