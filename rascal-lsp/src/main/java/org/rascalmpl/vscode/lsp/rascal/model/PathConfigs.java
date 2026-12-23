@@ -81,6 +81,7 @@ public class PathConfigs {
     private final RascalLanguageServices rascal;
     private final Executor executor;
     private final PathConfigDiagnostics diagnostics;
+    private final FileFacts facts;
 
     class CachedPathConfig {
         private final PathConfig compilerConfig;
@@ -128,10 +129,11 @@ public class PathConfigs {
 
     }
 
-    public PathConfigs(RascalLanguageServices rascal, Executor executor, PathConfigDiagnostics diagnostics) {
+    public PathConfigs(RascalLanguageServices rascal, Executor executor, PathConfigDiagnostics diagnostics, FileFacts facts) {
         this.rascal = rascal;
         this.diagnostics = diagnostics;
         this.executor = executor;
+        this.facts = facts;
         updater.start();
     }
 
@@ -221,13 +223,19 @@ public class PathConfigs {
         private final Map<ISourceLocation, Long> changedRoots = new ConcurrentHashMap<>();
 
         /**
-         *  Watch a single file. We keep track of the watch registrations so we can unwatch
+         * Watch a single file. We keep track of the watch registrations so we can unwatch
          * these files when the project is closed.
          */
         public void watchFile(ISourceLocation projectRoot, ISourceLocation sourceFile) throws IOException {
-            Consumer<ISourceLocationChanged> callback = ignored ->
-                changedRoots.put(projectRoot, safeLastModified(sourceFile));
-            reg.watch(sourceFile, false, callback);
+            Consumer<ISourceLocationChanged> callback = change -> {
+                if (change.getLocation().equals(sourceFile)) {
+                    facts.clearProjectDiagnostics(projectRoot);
+                    if (change.isChanged()) {
+                        changedRoots.put(projectRoot, safeLastModified(sourceFile));
+                    }
+                }
+            };
+            reg.watch(projectRoot, true, callback);
 
             var watchList = projectWatches.computeIfAbsent(projectRoot, root -> new CopyOnWriteArrayList<>());
             watchList.add(new WatchRegistration(sourceFile, callback));
@@ -298,8 +306,8 @@ public class PathConfigs {
 
     private void registerMavenWatches(URIResolverRegistry reg, ISourceLocation projectRoot) throws IOException {
         var mainPom = URIUtil.getChildLocation(projectRoot, "pom.xml");
+        updater.watchFile(projectRoot, mainPom);
         if (reg.exists(mainPom)) {
-            updater.watchFile(projectRoot, mainPom);
             if (hasParentSection(reg, mainPom)) {
                 var parentPom = URIUtil.getChildLocation(URIUtil.getParentLocation(projectRoot), "pom.xml");
                 if (!mainPom.equals(parentPom) && reg.exists(parentPom)) {
