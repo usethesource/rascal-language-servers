@@ -413,7 +413,7 @@ describe('IDE', function () {
         }
     });
 
-    it.only("open project files are not redirected to LSP in the REPL", async() => {
+    it("open project files are not redirected to LSP in the REPL", async() => {
         await ide.openModule(TestWorkspace.importerFile);
         const repl = new RascalREPL(bench, driver);
         await repl.start();
