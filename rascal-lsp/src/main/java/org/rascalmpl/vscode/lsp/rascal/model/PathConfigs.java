@@ -228,8 +228,11 @@ public class PathConfigs {
          * these files when the project is closed.
          */
         public void watchFile(ISourceLocation projectRoot, ISourceLocation sourceFile) throws IOException {
-            Consumer<ISourceLocationChanged> callback = ignored ->
+            Consumer<ISourceLocationChanged> callback = ignored -> {
+                expungeAll(); // Since path configs depend on each other, remove all
                 changedRoots.put(projectRoot, safeLastModified(sourceFile));
+            };
+
             reg.watch(sourceFile, false, callback);
 
             var watchList = projectWatches.computeIfAbsent(projectRoot, root -> new CopyOnWriteArrayList<>());
