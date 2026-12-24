@@ -153,7 +153,14 @@ public abstract class BaseWorkspaceService implements WorkspaceService, Language
         var added = params.getEvent().getAdded();
         if (added != null) {
             workspaceFolders.addAll(added);
+            for (WorkspaceFolder folder : removed) {
+                projectAdded(Locations.toLoc(folder.getUri()));
+            }
         }
+    }
+
+    protected void projectAdded(ISourceLocation loc) {
+        // Nothing to do by default
     }
 
     protected void projectRemoved(ISourceLocation loc) {

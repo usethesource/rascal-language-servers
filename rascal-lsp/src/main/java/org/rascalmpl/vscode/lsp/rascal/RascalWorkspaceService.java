@@ -113,6 +113,11 @@ public class RascalWorkspaceService extends BaseWorkspaceService {
     }
 
     @Override
+    protected void projectAdded(ISourceLocation loc) {
+        ((RascalTextDocumentService) availableDocumentService()).projectAdded(loc);
+    }
+
+    @Override
     protected void projectRemoved(ISourceLocation loc) {
         ((RascalTextDocumentService) availableDocumentService()).projectRemoved(loc);
     }

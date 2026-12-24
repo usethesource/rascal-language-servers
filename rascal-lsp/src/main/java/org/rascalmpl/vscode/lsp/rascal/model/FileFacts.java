@@ -97,8 +97,14 @@ public class FileFacts implements DiagnosticsReporter {
         };
     }
 
+    public void projectAdded(ISourceLocation _projectLocation) {
+        // Since an open project might depend on the newly added project, we need to recompute all path configs
+        confs.expungeAll();
+    }
+
     public void projectRemoved(ISourceLocation projectLocation) {
-        confs.expungePathConfig(projectLocation);
+        // Since an open project might depend on the removed project, we need to recompute all path configs
+        confs.expungeAll();
 
         // Remove facts for all files in the project
         for (var f : files.keySet()) {
