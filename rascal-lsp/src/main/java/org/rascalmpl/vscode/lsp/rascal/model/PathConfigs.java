@@ -140,13 +140,12 @@ public class PathConfigs {
     }
 
     public void expungePathConfig(ISourceLocation project) {
-        var projectRoot = inferProjectRoot(project);
         try {
             updater.unregisterProject(project);
         } catch (IOException e) {
             logger.warn("Unregistration of meta files for project {} failed.", project, e);
         }
-        currentPathConfigs.remove(projectRoot);
+        currentPathConfigs.remove(project);
     }
 
     public CachedPathConfig lookupConfig(ISourceLocation forFile) {
