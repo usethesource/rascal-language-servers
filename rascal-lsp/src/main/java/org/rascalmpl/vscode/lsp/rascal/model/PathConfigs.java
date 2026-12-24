@@ -251,6 +251,7 @@ public class PathConfigs {
             AtomicReference<Consumer<ISourceLocationChanged>> callbackRef = new AtomicReference<>();
             Consumer<ISourceLocationChanged> callback = change -> {
                 if (change.isCreated() && sourceFile.equals(change.getLocation())) {
+                    translatedRoots.invalidateAll(); // If a manifest is added, project roots have changed
                     facts.clearProjectDiagnostics(projectRoot);
                     changedRoots.put(projectRoot, safeLastModified(sourceFile));
                     try {
@@ -273,6 +274,7 @@ public class PathConfigs {
                 if (change.isChanged()) {
                     changedRoots.put(projectRoot, safeLastModified(sourceFile));
                 } else if (change.isDeleted()) {
+                    translatedRoots.invalidateAll();  // If a manifest is added, project roots have changed
                     changedRoots.put(projectRoot, FileTime.from(Instant.now()).to(TimeUnit.NANOSECONDS));
                 }
             };
