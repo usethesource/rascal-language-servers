@@ -43,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -81,6 +82,7 @@ public class PathConfigs {
     private final RascalLanguageServices rascal;
     private final Executor executor;
     private final PathConfigDiagnostics diagnostics;
+    private final FileFacts facts;
 
     class CachedPathConfig {
         private final PathConfig compilerConfig;
@@ -128,10 +130,11 @@ public class PathConfigs {
 
     }
 
-    public PathConfigs(RascalLanguageServices rascal, Executor executor, PathConfigDiagnostics diagnostics) {
+    public PathConfigs(RascalLanguageServices rascal, Executor executor, PathConfigDiagnostics diagnostics, FileFacts facts) {
         this.rascal = rascal;
         this.diagnostics = diagnostics;
         this.executor = executor;
+        this.facts = facts;
         updater.start();
     }
 
@@ -221,16 +224,63 @@ public class PathConfigs {
         private final Map<ISourceLocation, Long> changedRoots = new ConcurrentHashMap<>();
 
         /**
-         *  Watch a single file. We keep track of the watch registrations so we can unwatch
+         * Watch a single file. We keep track of the watch registrations so we can unwatch
          * these files when the project is closed.
          */
-        public void watchFile(ISourceLocation projectRoot, ISourceLocation sourceFile) throws IOException {
-            Consumer<ISourceLocationChanged> callback = ignored ->
-                changedRoots.put(projectRoot, safeLastModified(sourceFile));
-            reg.watch(sourceFile, false, callback);
+        private void watchFile(ISourceLocation projectRoot, ISourceLocation sourceFile) throws IOException {
+            if (reg.exists(sourceFile)) {
+                logger.info("Watching for modifications to {}", sourceFile);
+                watchFileModifications(projectRoot, sourceFile);
+            } else {
+                logger.info("Watching for creation of {}", sourceFile);
+                watchFileCreation(projectRoot, sourceFile);
+            }
+        }
 
+        private void addToWatchList(ISourceLocation projectRoot, ISourceLocation sourceFile, Consumer<ISourceLocationChanged> callback) {
             var watchList = projectWatches.computeIfAbsent(projectRoot, root -> new CopyOnWriteArrayList<>());
             watchList.add(new WatchRegistration(sourceFile, callback));
+        }
+
+        private void removeFromWatchList(ISourceLocation projectRoot, ISourceLocation sourceFile, Consumer<ISourceLocationChanged> callback) {
+            var watchList = projectWatches.computeIfAbsent(projectRoot, root -> new CopyOnWriteArrayList<>());
+            watchList.remove(new WatchRegistration(sourceFile, callback));
+        }
+
+        private void watchFileCreation(ISourceLocation projectRoot, ISourceLocation sourceFile) throws IOException {
+            AtomicReference<Consumer<ISourceLocationChanged>> callbackRef = new AtomicReference<>();
+            Consumer<ISourceLocationChanged> callback = change -> {
+                if (change.isCreated() && sourceFile.equals(change.getLocation())) {
+                    translatedRoots.invalidateAll(); // If a manifest is added, project roots have changed
+                    facts.clearProjectDiagnostics(projectRoot);
+                    changedRoots.put(projectRoot, safeLastModified(sourceFile));
+                    try {
+                        watchFileModifications(projectRoot, sourceFile);
+                        removeFromWatchList(projectRoot, sourceFile, callbackRef.get());
+                    } catch (IOException e) {
+                        logger.catching(e);
+                    }
+                }
+            };
+            callbackRef.set(callback);
+
+            reg.watch(URIUtil.getParentLocation(sourceFile), false, callback);
+            addToWatchList(projectRoot, sourceFile, callback);
+        }
+
+        private void watchFileModifications(ISourceLocation projectRoot, ISourceLocation sourceFile) throws IOException {
+            Consumer<ISourceLocationChanged> callback = change -> {
+                facts.clearProjectDiagnostics(projectRoot);
+                if (change.isChanged()) {
+                    changedRoots.put(projectRoot, safeLastModified(sourceFile));
+                } else if (change.isDeleted()) {
+                    translatedRoots.invalidateAll();  // If a manifest is added, project roots have changed
+                    changedRoots.put(projectRoot, FileTime.from(Instant.now()).to(TimeUnit.NANOSECONDS));
+                }
+            };
+
+            reg.watch(sourceFile, false, callback);
+            addToWatchList(projectRoot, sourceFile, callback);
         }
 
         public void unregisterProject(ISourceLocation projectRoot) throws IOException {
@@ -298,13 +348,11 @@ public class PathConfigs {
 
     private void registerMavenWatches(URIResolverRegistry reg, ISourceLocation projectRoot) throws IOException {
         var mainPom = URIUtil.getChildLocation(projectRoot, "pom.xml");
-        if (reg.exists(mainPom)) {
-            updater.watchFile(projectRoot, mainPom);
-            if (hasParentSection(reg, mainPom)) {
-                var parentPom = URIUtil.getChildLocation(URIUtil.getParentLocation(projectRoot), "pom.xml");
-                if (!mainPom.equals(parentPom) && reg.exists(parentPom)) {
-                    updater.watchFile(projectRoot, parentPom);
-                }
+        updater.watchFile(projectRoot, mainPom);
+        if (reg.exists(mainPom) && hasParentSection(reg, mainPom)) {
+            var parentPom = URIUtil.getChildLocation(URIUtil.getParentLocation(projectRoot), "pom.xml");
+            if (!mainPom.equals(parentPom)) {
+                updater.watchFile(projectRoot, parentPom);
             }
         }
     }

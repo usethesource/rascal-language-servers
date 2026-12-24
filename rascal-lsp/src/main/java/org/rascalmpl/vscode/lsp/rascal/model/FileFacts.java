@@ -35,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -78,7 +79,7 @@ public class FileFacts implements DiagnosticsReporter {
         this.rascal = rascal;
         this.client = client;
         this.cm = cm;
-        this.confs = new PathConfigs(rascal, exec, new PathConfigDiagnostics(this, cm));
+        this.confs = new PathConfigs(rascal, exec, new PathConfigDiagnostics(this, cm), this);
         this.nopFact = new FileFact() {
             @Override public void reportParseErrors(Versioned<List<Diagnostic>> msgs) { /* NOP */}
             @Override public void reportAnalyzeMessages(Versioned<List<Diagnostic>> msgs) { /* NOP */}
@@ -97,15 +98,21 @@ public class FileFacts implements DiagnosticsReporter {
         };
     }
 
-    public void projectRemoved(ISourceLocation projectLocation) {
-        confs.expungePathConfig(projectLocation);
-
-        // Remove facts for all files in the project
+    private void forAllProjectFiles(ISourceLocation projectLocation, Consumer<ISourceLocation> func) {
         for (var f : files.keySet()) {
             if (URIUtil.isParentOf(projectLocation, f)) {
-                remove(f);
+                func.accept(f);
             }
         }
+    }
+
+    public void projectRemoved(ISourceLocation projectLocation) {
+        confs.expungePathConfig(projectLocation);
+        clearProjectDiagnostics(projectLocation);
+    }
+
+    public void clearProjectDiagnostics(ISourceLocation projectLocation) {
+        forAllProjectFiles(projectLocation, this::remove);
     }
 
     public void invalidate(ISourceLocation file) {

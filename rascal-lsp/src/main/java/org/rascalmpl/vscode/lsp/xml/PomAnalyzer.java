@@ -44,6 +44,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.rascalmpl.exceptions.RuntimeExceptionFactory;
 import org.rascalmpl.interpreter.utils.RascalManifest;
 import org.rascalmpl.library.Messages;
+import org.rascalmpl.uri.URIResolverRegistry;
 import org.rascalmpl.util.maven.Artifact;
 import org.rascalmpl.util.maven.MavenParser;
 import org.rascalmpl.util.maven.ModelResolutionError;
@@ -190,40 +191,43 @@ public class PomAnalyzer {
 
     public static CompletableFuture<Set<IConstructor>> calculateRascalAndLspCompatibility(ISourceLocation pomXml, RascalLanguageServices services, Executor exec) {
         var messages = new HashSet<CompletableFuture<IConstructor>>();
+        var reg = URIResolverRegistry.getInstance();
 
-        var rascalDependency = PomAnalyzer.getRascalDependencyFromPom(pomXml);
-        if (rascalDependency != null) {
-            var rascalDependencyVersion = rascalDependency.getCoordinate().getVersion();
-            var rascalVersion = new ComparableVersion(rascalDependencyVersion);
-            var minimalRascalVersion = getMinimalRascalVersion();
-            var rascalIsNewEnough = rascalVersion.compareTo(minimalRascalVersion) >= 0;
+        if (reg.exists(pomXml)) {
+            var rascalDependency = PomAnalyzer.getRascalDependencyFromPom(pomXml);
+            if (rascalDependency != null) {
+                var rascalDependencyVersion = rascalDependency.getCoordinate().getVersion();
+                var rascalVersion = new ComparableVersion(rascalDependencyVersion);
+                var minimalRascalVersion = getMinimalRascalVersion();
+                var rascalIsNewEnough = rascalVersion.compareTo(minimalRascalVersion) >= 0;
 
-            if (!rascalIsNewEnough) {
-                logger.debug("Rascal dependency ({}) is outdated (expected >= {})", rascalDependencyVersion, minimalRascalVersion);
-                var currentRascalVersion = RascalManifest.getRascalVersionNumber();
-                if (currentRascalVersion.equals(NOT_SPECIFIED)) {
-                    currentRascalVersion = VERSION_UNKNOWN;
+                if (!rascalIsNewEnough) {
+                    logger.debug("Rascal dependency ({}) is outdated (expected >= {})", rascalDependencyVersion, minimalRascalVersion);
+                    var currentRascalVersion = RascalManifest.getRascalVersionNumber();
+                    if (currentRascalVersion.equals(NOT_SPECIFIED)) {
+                        currentRascalVersion = VERSION_UNKNOWN;
+                    }
+                    messages.add(makeUpdateDependencyMessage("Rascal", RASCAL, Command_updateRascalDependency, pomXml, services, minimalRascalVersion.toString(), rascalDependencyVersion, currentRascalVersion));
                 }
-                messages.add(makeUpdateDependencyMessage("Rascal", RASCAL, Command_updateRascalDependency, pomXml, services, minimalRascalVersion.toString(), rascalDependencyVersion, currentRascalVersion));
-            }
-        } // else: No rascal dependency in pom.xml. Diagnostics are generated elsewhere
+            } // else: No rascal dependency in pom.xml. Diagnostics are generated elsewhere
 
-        var rascalLspDependency = PomAnalyzer.getRascalLspDependencyFromPom(pomXml);
-        if (rascalLspDependency != null) {
-            var rascalLspDependencyVersion = rascalLspDependency.getCoordinate().getVersion();
-            var rascalLspVersion = new ComparableVersion(rascalLspDependencyVersion);
-            var minimalRascalLspVersion = getMinimalRascalLspVersion();
-            var rascalLspIsNewEnough = rascalLspVersion.compareTo(minimalRascalLspVersion) >= 0;
+            var rascalLspDependency = PomAnalyzer.getRascalLspDependencyFromPom(pomXml);
+            if (rascalLspDependency != null) {
+                var rascalLspDependencyVersion = rascalLspDependency.getCoordinate().getVersion();
+                var rascalLspVersion = new ComparableVersion(rascalLspDependencyVersion);
+                var minimalRascalLspVersion = getMinimalRascalLspVersion();
+                var rascalLspIsNewEnough = rascalLspVersion.compareTo(minimalRascalLspVersion) >= 0;
 
-            if (!rascalLspIsNewEnough) {
-                logger.debug("Rascal-lsp dependency ({}) outdated (expected >= {})", rascalLspDependencyVersion, minimalRascalLspVersion);
-                var currentRascalLspVersion = PomAnalyzer.currentRascalLspVersion();
-                if (currentRascalLspVersion == null) {
-                    currentRascalLspVersion = VERSION_UNKNOWN;
+                if (!rascalLspIsNewEnough) {
+                    logger.debug("Rascal-lsp dependency ({}) outdated (expected >= {})", rascalLspDependencyVersion, minimalRascalLspVersion);
+                    var currentRascalLspVersion = PomAnalyzer.currentRascalLspVersion();
+                    if (currentRascalLspVersion == null) {
+                        currentRascalLspVersion = VERSION_UNKNOWN;
+                    }
+                    messages.add(makeUpdateDependencyMessage("Rascal-lsp", RASCAL_LSP, Command_updateRascalLspDependency, pomXml, services, minimalRascalLspVersion.toString(), rascalLspDependencyVersion, currentRascalLspVersion));
                 }
-                messages.add(makeUpdateDependencyMessage("Rascal-lsp", RASCAL_LSP, Command_updateRascalLspDependency, pomXml, services, minimalRascalLspVersion.toString(), rascalLspDependencyVersion, currentRascalLspVersion));
-            }
-        } // else: No rascal-lsp dependency in pom.xml. Diagnostics are generated elsewhere (if needed)
+            } // else: No rascal-lsp dependency in pom.xml. Diagnostics are generated elsewhere (if needed)
+        }
 
         return CompletableFutureUtils.reduce(messages, CompletableFutureUtils.completedFuture(new HashSet<IConstructor>(), exec), Collections::singleton, Sets::union);
     }
