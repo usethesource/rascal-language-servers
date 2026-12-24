@@ -634,6 +634,10 @@ public class RascalTextDocumentService extends TextDocumentStateManager implemen
         throw new UnsupportedOperationException("registering language is a feature of the language parametric server, not of the Rascal server");
     }
 
+    /*package*/ void projectAdded(ISourceLocation projectRoot) {
+        availableFacts().projectAdded(projectRoot);
+    }
+
     /*package*/ void projectRemoved(ISourceLocation projectRoot) {
         availableFacts().projectRemoved(projectRoot);
     }

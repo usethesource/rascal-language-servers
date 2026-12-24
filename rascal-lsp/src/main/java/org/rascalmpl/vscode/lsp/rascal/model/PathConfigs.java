@@ -135,6 +135,10 @@ public class PathConfigs {
         updater.start();
     }
 
+    public void expungeAll() {
+        currentPathConfigs.keySet().forEach(this::expungePathConfig);
+    }
+
     public void expungePathConfig(ISourceLocation project) {
         var projectRoot = inferProjectRoot(project);
         try {
