@@ -27,7 +27,7 @@
 import * as vscode from 'vscode';
 import { Diagnostic, Position, Range } from 'vscode';
 import { RASCAL_LANGUAGE_ID } from '../Identifiers';
-import { MF_FILE } from './RascalMFValidator';
+import { buildMFChildPath, FixMFErrors, isRascalProject, MF_FILE, RascalMFValidator } from './RascalMFValidator';
 
 const FIRST_WORD = new Range(new Position(0,0), new Position(0,0));
 const EXPLAIN_PROBLEM = "this reduces Rascal's capabilities for typechecking or executing this module.";
@@ -35,21 +35,57 @@ const EXPLAIN_PROBLEM = "this reduces Rascal's capabilities for typechecking or 
 export class RascalProjectValidator implements vscode.Disposable {
     private readonly toDispose: vscode.Disposable[] = [];
     private readonly diagnostics: vscode.DiagnosticCollection;
+    private readonly rascalMFValidator: RascalMFValidator;
 
     constructor(private readonly log: vscode.LogOutputChannel) {
         this.diagnostics = vscode.languages.createDiagnosticCollection("Rascal Project Diagnostics");
         this.toDispose.push(this.diagnostics);
+        this.rascalMFValidator = new RascalMFValidator(this.diagnostics);
+        this.toDispose.push(this.rascalMFValidator);
+
         vscode.workspace.onDidOpenTextDocument(this.validate, this, this.toDispose);
         vscode.workspace.onDidCloseTextDocument(this.closeFile, this, this.toDispose);
 
-        // clear the cached source paths on changes to the rascal.mf file
+        // any new project should be checked
+        vscode.workspace.onDidChangeWorkspaceFolders(async ws => {
+            for (const added of ws.added) {
+                if (await isRascalProject(added.uri)) {
+                    void this.rascalMFValidator.verifyRascalMF(buildMFChildPath(added.uri));
+                }
+            }
+            for (const rem of ws.removed) {
+                // clear messages of things no longer in the workspace
+                this.diagnostics.delete(buildMFChildPath(rem.uri));
+            }
+        }, this, this.toDispose);
+
+        // also at the start, check the already opened folders
+        for (const openProject of vscode.workspace.workspaceFolders || []) {
+            void this.rascalMFValidator.verifyRascalMF(buildMFChildPath(openProject.uri));
+        }
+
+        // all changed files should be checked on save (for example a git pull)
+        // we use the filesystem watcher since a user might not have the RASCAL.MF open, but we still want to warn them
+        // note that warnings/errors are only cleared at a save
         const watcher = vscode.workspace.createFileSystemWatcher(`**/{${MF_FILE},pom.xml}`, false, false, false);
         this.toDispose.push(watcher);
-        watcher.onDidCreate(this.validateAllOpenEditors, this, this.toDispose);
-        watcher.onDidChange(this.validateAllOpenEditors, this, this.toDispose);
-        watcher.onDidDelete(this.validateAllOpenEditors, this, this.toDispose);
+        watcher.onDidCreate(this.validateProjects, this, this.toDispose);
+        watcher.onDidChange(this.validateProjects, this, this.toDispose);
+        watcher.onDidDelete(async e => { await this.validateAllOpenEditors(); this.diagnostics.delete(e); }, this, this.toDispose);
+
+        this.toDispose.push(
+            vscode.languages.registerCodeActionsProvider(
+                {pattern: "**/" + MF_FILE},
+                new FixMFErrors()
+            )
+        );
 
         void this.validateAllOpenEditors();
+    }
+
+    private async validateProjects(file: vscode.Uri) {
+        await this.validateAllOpenEditors();
+        await this.rascalMFValidator.verifyRascalMF(file);
     }
 
     async validateAllOpenEditors() {
