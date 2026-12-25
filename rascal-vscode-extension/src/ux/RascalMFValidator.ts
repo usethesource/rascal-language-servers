@@ -24,7 +24,6 @@
  * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  * POSSIBILITY OF SUCH DAMAGE.
  */
-import { posix } from 'path'; // posix path join is always correct, also on windows
 import * as vscode from 'vscode';
 
 
@@ -110,7 +109,6 @@ export class RascalMFValidator implements vscode.Disposable {
 
 enum FixKind {
     addNewLine = 1,
-    fixProjectName,
     missingSpaceAfterSeparator,
     removeInvalidCharsProjectName
 
@@ -205,15 +203,6 @@ class FixMFErrors implements vscode.CodeActionProvider {
                     result.push(addNewline);
                     break;
                 }
-                case FixKind.fixProjectName: {
-                    const fixedProjectName = new vscode.CodeAction("Fix project-name", vscode.CodeActionKind.QuickFix);
-                    fixedProjectName.diagnostics = [diag];
-                    fixedProjectName.isPreferred = true;
-                    fixedProjectName.edit = new vscode.WorkspaceEdit();
-                    fixedProjectName.edit.replace(document.uri, diag.range, calculateProjectName(document.uri));
-                    result.push(fixedProjectName);
-                    break;
-                }
                 case FixKind.removeInvalidCharsProjectName: {
                     const fixedProjectName = new vscode.CodeAction("Remove invalid chars in project-name", vscode.CodeActionKind.QuickFix);
                     fixedProjectName.diagnostics = [diag];
@@ -238,10 +227,3 @@ class FixMFErrors implements vscode.CodeActionProvider {
     }
 }
 
-function calculateProjectName(uri: vscode.Uri) {
-    const path = posix.dirname(uri.path);
-    if (posix.basename(uri.path) !== MF_FILE || posix.basename(path) !== MF_DIR) {
-        throw new Error("Cannot calculate project name for <uri.path>");
-    }
-    return posix.basename(posix.dirname(path));
-}
