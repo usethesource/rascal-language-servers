@@ -61,7 +61,7 @@ export class RascalMFValidator implements vscode.Disposable {
         // all changed files should be checked on save (for example a git pull)
         // we use the filesystem watcher since a user might not have the RASCAL.MF open, but we still want to warn them
         // note that warnings/errors are only cleared at a save
-        const watcher = vscode.workspace.createFileSystemWatcher("**/" + MF_FILE, true, false, false);
+        const watcher = vscode.workspace.createFileSystemWatcher("**/" + MF_FILE, false, false, false);
         watcher.onDidCreate(this.verifyRascalMF, this, this.toDispose);
         watcher.onDidChange(this.verifyRascalMF, this, this.toDispose);
         watcher.onDidDelete(e => this.diagnostics.delete(e), this, this.toDispose); // clear errors for a file
