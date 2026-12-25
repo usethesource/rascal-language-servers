@@ -24,11 +24,10 @@
  * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  * POSSIBILITY OF SUCH DAMAGE.
  */
-import { posix } from 'path'; // posix path join is always correct, also on windows
 import * as vscode from 'vscode';
-import { Diagnostic, Position, Range, Uri } from 'vscode';
+import { Diagnostic, Position, Range } from 'vscode';
 import { RASCAL_LANGUAGE_ID } from '../Identifiers';
-import { MF_FILE, buildMFChildPath } from './RascalMFValidator';
+import { buildMFChildPath, FixMFErrors, isRascalProject, MF_FILE, RascalMFValidator } from './RascalMFValidator';
 
 const FIRST_WORD = new Range(new Position(0,0), new Position(0,0));
 const EXPLAIN_PROBLEM = "this reduces Rascal's capabilities for typechecking or executing this module.";
@@ -36,22 +35,57 @@ const EXPLAIN_PROBLEM = "this reduces Rascal's capabilities for typechecking or 
 export class RascalProjectValidator implements vscode.Disposable {
     private readonly toDispose: vscode.Disposable[] = [];
     private readonly diagnostics: vscode.DiagnosticCollection;
-    private readonly cachedSourcePaths: Map<string, Promise<RascalManifest>> = new Map();
+    private readonly rascalMFValidator: RascalMFValidator;
 
     constructor(private readonly log: vscode.LogOutputChannel) {
         this.diagnostics = vscode.languages.createDiagnosticCollection("Rascal Project Diagnostics");
         this.toDispose.push(this.diagnostics);
+        this.rascalMFValidator = new RascalMFValidator(this.diagnostics);
+        this.toDispose.push(this.rascalMFValidator);
+
         vscode.workspace.onDidOpenTextDocument(this.validate, this, this.toDispose);
         vscode.workspace.onDidCloseTextDocument(this.closeFile, this, this.toDispose);
 
-        // clear the cached source paths on changes to the rascal.mf file
+        // any new project should be checked
+        vscode.workspace.onDidChangeWorkspaceFolders(async ws => {
+            for (const added of ws.added) {
+                if (await isRascalProject(added.uri)) {
+                    void this.rascalMFValidator.verifyRascalMF(buildMFChildPath(added.uri));
+                }
+            }
+            for (const rem of ws.removed) {
+                // clear messages of things no longer in the workspace
+                this.diagnostics.delete(buildMFChildPath(rem.uri));
+            }
+        }, this, this.toDispose);
+
+        // also at the start, check the already opened folders
+        for (const openProject of vscode.workspace.workspaceFolders || []) {
+            void this.rascalMFValidator.verifyRascalMF(buildMFChildPath(openProject.uri));
+        }
+
+        // all changed files should be checked on save (for example a git pull)
+        // we use the filesystem watcher since a user might not have the RASCAL.MF open, but we still want to warn them
+        // note that warnings/errors are only cleared at a save
         const watcher = vscode.workspace.createFileSystemWatcher(`**/{${MF_FILE},pom.xml}`, false, false, false);
         this.toDispose.push(watcher);
-        watcher.onDidCreate(this.rascalMFChanged, this, this.toDispose);
-        watcher.onDidChange(this.rascalMFChanged, this, this.toDispose);
-        watcher.onDidDelete(this.rascalMFChanged, this, this.toDispose);
+        watcher.onDidCreate(this.validateProjects, this, this.toDispose);
+        watcher.onDidChange(this.validateProjects, this, this.toDispose);
+        watcher.onDidDelete(async e => { await this.validateAllOpenEditors(); this.diagnostics.delete(e); }, this, this.toDispose);
+
+        this.toDispose.push(
+            vscode.languages.registerCodeActionsProvider(
+                {pattern: "**/" + MF_FILE},
+                new FixMFErrors()
+            )
+        );
 
         void this.validateAllOpenEditors();
+    }
+
+    private async validateProjects(file: vscode.Uri) {
+        await this.validateAllOpenEditors();
+        await this.rascalMFValidator.verifyRascalMF(file);
     }
 
     async validateAllOpenEditors() {
@@ -67,19 +101,6 @@ export class RascalProjectValidator implements vscode.Disposable {
                     }
                 }
             }));
-    }
-
-    async rascalMFChanged(mfFile : Uri) {
-        if (mfFile.path.endsWith("pom.xml")) {
-            // it was a pom.xml change
-            // so calculate the rascal.mf file
-            mfFile = buildMFChildPath(mfFile.with({ path: posix.dirname(mfFile.path) }));
-        }
-        if (this.cachedSourcePaths.delete(mfFile.toString())) {
-            // we had calculated the source paths before
-            // lets see re-validate all messages we've reported
-            await this.validateAllOpenEditors();
-        }
     }
 
     async validate(e: vscode.TextDocument) {
@@ -102,11 +123,10 @@ export class RascalProjectValidator implements vscode.Disposable {
     }
 
     closeFile(e: vscode.TextDocument) {
-        if (e.languageId !== RASCAL_LANGUAGE_ID) {
-            return;
+        if (e.languageId === RASCAL_LANGUAGE_ID) {
+            // clear all warnings for close files, to not bother the user more than needed.
+            this.diagnostics.delete(e.uri);
         }
-        // clear all warnings for close files, to not bother the user more than needed.
-        this.diagnostics.delete(e.uri);
     }
 
     dispose() {
@@ -114,44 +134,3 @@ export class RascalProjectValidator implements vscode.Disposable {
     }
 }
 
-function removeComments(entry: string): string {
-    return entry.replace(/#.*$/, "");
-}
-
-class RascalManifest {
-    private constructor(
-        public readonly sources: Uri[],
-        public readonly libraries: string[]) {
-
-    }
-
-    // TODO: at a later point, merge this with code in the RascalMF validator
-    public static async parse(mf: Uri, log: vscode.LogOutputChannel): Promise<RascalManifest> {
-        try {
-            const body = new TextDecoder("UTF8").decode(await vscode.workspace.fs.readFile(mf));
-            const lines = body.split('\n');
-            let uris: Uri[] = [];
-            let libraries: string[] = [];
-            for (let line of lines) {
-                line = removeComments(line);
-                const [key, value] = line.split(":");
-                if (key && value && key.trim() === "Source") {
-                    const parent = mf.with({path : posix.dirname(posix.dirname(mf.path))});
-                    uris = value.split(',')
-                        .map(s => s.trim())
-                        .map(s => Uri.joinPath(parent, s));
-                }
-                else if (key && value && key.trim() === "Require-Libraries") {
-                    libraries = value.split(',').map(s => s.trim());
-                }
-            }
-            log.debug(`${uris} ${libraries}`);
-            return new RascalManifest(uris, libraries);
-        }
-        catch (e) {
-            log.error("Could not parse rascal.mf", e);
-            return new RascalManifest([], []);
-        }
-    }
-
-}

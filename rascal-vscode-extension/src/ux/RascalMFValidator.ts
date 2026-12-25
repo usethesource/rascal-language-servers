@@ -24,7 +24,6 @@
  * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
  * POSSIBILITY OF SUCH DAMAGE.
  */
-import { posix } from 'path'; // posix path join is always correct, also on windows
 import * as vscode from 'vscode';
 
 
@@ -35,46 +34,9 @@ const MF_DIR = "META-INF";
  * Check for common errors in RASCAL.MF files, and try and fix them if possible
  */
 export class RascalMFValidator implements vscode.Disposable {
-    private readonly diagnostics: vscode.DiagnosticCollection;
     private readonly toDispose: vscode.Disposable[] = [];
 
-    constructor () {
-        this.diagnostics = vscode.languages.createDiagnosticCollection("Rascal Project Diagnostics");
-
-        // any new project should be checked
-        vscode.workspace.onDidChangeWorkspaceFolders(async ws => {
-            for (const added of ws.added) {
-                if (await isRascalProject(added.uri)) {
-                    void this.verifyRascalMF(buildMFChildPath(added.uri));
-                }
-            }
-            for (const rem of ws.removed) {
-                // clear messages of things no longer in the workspace
-                this.diagnostics.delete(buildMFChildPath(rem.uri));
-            }
-        }, this, this.toDispose);
-
-        // also at the start, check the already opened folders
-        for (const openProject of vscode.workspace.workspaceFolders || []) {
-            void this.verifyRascalMF(buildMFChildPath(openProject.uri));
-        }
-
-        // all changed files should be checked on save (for example a git pull)
-        // we use the filesystem watcher since a user might not have the RASCAL.MF open, but we still want to warn them
-        // note that warnings/errors are only cleared at a save
-        const watcher = vscode.workspace.createFileSystemWatcher("**/" + MF_FILE, true, false, false);
-        watcher.onDidCreate(this.verifyRascalMF, this, this.toDispose);
-        watcher.onDidChange(this.verifyRascalMF, this, this.toDispose);
-        watcher.onDidDelete(e => this.diagnostics.delete(e), this, this.toDispose); // clear errors for a file
-        this.toDispose.push(watcher);
-
-        this.toDispose.push(
-            vscode.languages.registerCodeActionsProvider(
-                {pattern: "**/" + MF_FILE},
-                new FixMFErrors()
-            )
-        );
-    }
+    constructor(private readonly diagnostics: vscode.DiagnosticCollection) { }
 
     dispose() {
         try {
@@ -87,7 +49,10 @@ export class RascalMFValidator implements vscode.Disposable {
         }
     }
 
-    private async verifyRascalMF(file: vscode.Uri) {
+    public async verifyRascalMF(file: vscode.Uri) {
+        if (!/RASCAL\.MF/.test(file.path)) {
+            return;
+        }
         try {
             if (!/\/target\/classes\//.test(file.path) && await exists(file)) {
                 const mfBody = await vscode.workspace.openTextDocument(file);
@@ -110,7 +75,6 @@ export class RascalMFValidator implements vscode.Disposable {
 
 enum FixKind {
     addNewLine = 1,
-    fixProjectName,
     missingSpaceAfterSeparator,
     removeInvalidCharsProjectName
 
@@ -190,7 +154,7 @@ export function buildMFChildPath(uri: vscode.Uri) {
     return vscode.Uri.joinPath(uri, MF_DIR, MF_FILE);
 }
 
-class FixMFErrors implements vscode.CodeActionProvider {
+export class FixMFErrors implements vscode.CodeActionProvider {
     provideCodeActions(document: vscode.TextDocument, _range: vscode.Range | vscode.Selection, context: vscode.CodeActionContext, _token: vscode.CancellationToken): vscode.ProviderResult<(vscode.CodeAction | vscode.Command)[]> {
         const result: vscode.CodeAction[] = [];
         for (const diag of context.diagnostics) {
@@ -203,15 +167,6 @@ class FixMFErrors implements vscode.CodeActionProvider {
                     const lastLine = document.lineAt(document.lineCount - 1);
                     addNewline.edit.insert(document.uri, lastLine.rangeIncludingLineBreak.end, (document.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n"));
                     result.push(addNewline);
-                    break;
-                }
-                case FixKind.fixProjectName: {
-                    const fixedProjectName = new vscode.CodeAction("Fix project-name", vscode.CodeActionKind.QuickFix);
-                    fixedProjectName.diagnostics = [diag];
-                    fixedProjectName.isPreferred = true;
-                    fixedProjectName.edit = new vscode.WorkspaceEdit();
-                    fixedProjectName.edit.replace(document.uri, diag.range, calculateProjectName(document.uri));
-                    result.push(fixedProjectName);
                     break;
                 }
                 case FixKind.removeInvalidCharsProjectName: {
@@ -238,10 +193,3 @@ class FixMFErrors implements vscode.CodeActionProvider {
     }
 }
 
-function calculateProjectName(uri: vscode.Uri) {
-    const path = posix.dirname(uri.path);
-    if (posix.basename(uri.path) !== MF_FILE || posix.basename(path) !== MF_DIR) {
-        throw new Error("Cannot calculate project name for <uri.path>");
-    }
-    return posix.basename(posix.dirname(path));
-}
