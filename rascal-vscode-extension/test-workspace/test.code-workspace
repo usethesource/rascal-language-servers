@@ -10,7 +10,7 @@
 
   ],
   "settings": {
-    "explorer.confirmDragAndDrop": false
+    "editor.linkedEditing": false
   }
 
 }

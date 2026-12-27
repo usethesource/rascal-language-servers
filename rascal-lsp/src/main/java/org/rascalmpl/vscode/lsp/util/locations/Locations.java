@@ -26,7 +26,6 @@
  */
 package org.rascalmpl.vscode.lsp.util.locations;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import org.apache.commons.lang3.tuple.Pair;

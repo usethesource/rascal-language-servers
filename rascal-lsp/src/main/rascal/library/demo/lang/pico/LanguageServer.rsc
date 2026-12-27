@@ -73,7 +73,8 @@ set[LanguageService] picoLanguageServer() = {
     selectionRange(picoSelectionRangeService),
     callHierarchy(picoPrepareCallHierarchy, picoCallsService),
     completion(picoCompletionService, additionalTriggerCharacters = ["="]),
-    formatting(picoFormattingService)
+    formatting(picoFormattingService),
+    linkedEditing(picoLinkedEditingService)
 };
 
 list[TextEdit] picoFormattingService([start[Program] prog], FormattingOptions opts)
@@ -327,6 +328,11 @@ lrel[CallHierarchyItem, loc] picoCallsService(CallHierarchyItem ci, CallDirectio
 
     return calls;
 }
+
+// Edit all occurences of an identifier at the same time, only identifer characters are allowed
+tuple[list[loc] ranges, str wordPattern] picoLinkedEditingService([*_, Id id, *_, start[Program] prg]) = <[peer.src | /Id peer := prg, "<id>" == "<peer>"], "[a-zA-Z][a-zA-Z0-9]*">;
+
+default tuple[list[loc] ranges, str wordPattern] picoLinkedEditingService(list[Tree] focus) = <[], "">;
 
 list[CompletionItem] picoCompletionService(Focus focus, int cursorOffset, CompletionTrigger trigger) {
     t = focus[0];
