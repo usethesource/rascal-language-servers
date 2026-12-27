@@ -97,7 +97,7 @@ public class RemoteIDEServicesServer implements IRemoteIDEServices {
     public CompletableFuture<SourceLocationResponse> resolveProjectLocation(ISourceLocationRequest req) {
         var loc = req.getLocation();
         logger.trace("resolveProjectLocation({})", loc);
-        return CompletableFuture.supplyAsync(() -> new SourceLocationResponse(URIResolverRegistry.getInstance().resolveIfLogical(loc)), exec);
+        return CompletableFuture.supplyAsync(() -> new SourceLocationResponse(Locations.toClientLocation(URIResolverRegistry.getInstance().resolveIfLogical(loc))), exec);
     }
 
     @Override
