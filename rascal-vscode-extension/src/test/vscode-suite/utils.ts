@@ -77,6 +77,7 @@ export class TestWorkspace {
     public static readonly picoFile = path.join(src(this.testProject, 'pico'), 'testing.pico');
     public static readonly picoNewFile = path.join(src(this.testProject, 'pico'), 'testing.pico-new');
     public static readonly picoCallsFile = path.join(src(this.testProject, 'pico'), 'calls.pico');
+    public static readonly picoColorsFile = path.join(src(this.testProject, 'pico'), 'colors.pico');
 }
 
 
@@ -355,6 +356,26 @@ export class IDEOperations {
 
     hasLink(editor: TextEditor, timeout = Delays.normal, message = "Missing link") {
         return this.hasElement(editor, By.css('[class~="detected-link"]'), timeout, message);
+    }
+
+    hasColorDecoration(editor: TextEditor, colorCount: number, timeout = Delays.normal) {
+        return this.driver.wait(scopedElementLocatedCountTimes(editor, By.css('[class*="colorpicker-color-decoration"]'), colorCount), timeout, `Did not find the required ${colorCount} color decorations`, 50);
+    }
+
+    async openColorPicker(editor: TextEditor, timeout = Delays.normal, message = "Missing color picker") {
+        await new Workbench().executeCommand("editor.action.colorPresentations");
+        await this.hasElement(editor, By.css('.colorpicker-widget'), timeout, message);
+    }
+
+    /**
+     * Selects the next color presentation in the open color picker by clicking the picked color in the picker header.
+     * This cycles the presentation, and then clicks the picker's header and insert button which applies the corresponding text edit to the document.
+     */
+    async selectNextColorPresentation(editor: TextEditor, timeout = Delays.normal, message = "Cannot cycle color representation") {
+        const pickedColor = await this.hasElement(editor, By.css('.colorpicker-header .picked-color'), timeout, message);
+        await pickedColor.click();
+        const insertButton = await this.hasElement(editor, By.css('.colorpicker-body .insert-button'), timeout, message);
+        await insertButton.click();
     }
 
     revertOpenChanges(): Promise<void> {

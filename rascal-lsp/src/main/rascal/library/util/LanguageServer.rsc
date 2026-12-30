@@ -263,6 +263,7 @@ data LanguageService
         lrel[CallHierarchyItem item, loc call] (CallHierarchyItem _ci, CallDirection _dir) callsService)
     | completion(list[CompletionItem] (Focus _focus, int cursorOffset, CompletionTrigger trigger) completionService, list[str] additionalTriggerCharacters = [])
     | formatting    (list[TextEdit](Focus _focus, FormattingOptions _opts) formattingService)
+    | documentColor (lrel[loc range, Color color] (Tree _input) colorService, lrel[str label, list[TextEdit] edits] (loc range, Color color) colorPresentationService)
     ;
 
 @description{
@@ -663,6 +664,9 @@ data InlayKind
     = \type()
     | parameter()
     ;
+
+@synopsis{32 bit color value, each component should be a value between 0 and 255.}
+data Color = rgbaColor(int r, int g, int b, int a);
 
 @javaClass{org.rascalmpl.vscode.lsp.parametric.RascalInterface}
 @synopsis{Generates and instantiates a new language server for the given language}

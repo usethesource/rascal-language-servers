@@ -45,6 +45,7 @@ import org.eclipse.lsp4j.ReferenceRegistrationOptions;
 import org.eclipse.lsp4j.RenameOptions;
 import org.eclipse.lsp4j.SelectionRangeRegistrationOptions;
 import org.eclipse.lsp4j.TextDocumentClientCapabilities;
+import org.eclipse.lsp4j.TextDocumentRegistrationOptions;
 import org.eclipse.lsp4j.TypeDefinitionRegistrationOptions;
 import org.rascalmpl.vscode.lsp.parametric.ILanguageContributions;
 import org.rascalmpl.vscode.lsp.rascal.conversion.SemanticTokenizer;
@@ -76,6 +77,12 @@ public class DynamicServerCapabilities {
                 TextDocumentClientCapabilities::getCodeLens,
                 ILanguageContributions::providesCodeLens,
                 c -> c.setCodeLensProvider(new CodeLensOptions(false))
+            ),
+            new TextDocumentCapabilityWithConstantOptions<>("documentColor",
+                TextDocumentRegistrationOptions::new,
+                TextDocumentClientCapabilities::getColorProvider,
+                ILanguageContributions::providesDocumentColor,
+                c -> c.setColorProvider(true)
             ),
             new CompletionCapability(),
             new TextDocumentCapabilityWithConstantOptions<>("definition",

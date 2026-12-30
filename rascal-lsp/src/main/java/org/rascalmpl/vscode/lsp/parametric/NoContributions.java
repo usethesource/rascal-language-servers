@@ -215,6 +215,16 @@ public class NoContributions implements ILanguageContributions {
     }
 
     @Override
+    public InterruptibleFuture<IList> documentColor(ITree input) {
+        return interruptible(VF.list());
+    }
+
+    @Override
+    public InterruptibleFuture<IList> colorPresentation(ISourceLocation range, IConstructor color) {
+        return interruptible(VF.list());
+    }
+
+    @Override
     public CompletableFuture<Boolean> providesAnalysis() {
         return falsy;
     }
@@ -306,6 +316,11 @@ public class NoContributions implements ILanguageContributions {
 
     @Override
     public CompletableFuture<Boolean> providesFormatting() {
+        return falsy;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesDocumentColor() {
         return falsy;
     }
 

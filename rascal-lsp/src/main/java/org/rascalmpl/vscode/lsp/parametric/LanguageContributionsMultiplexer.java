@@ -80,6 +80,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     private volatile CompletableFuture<ILanguageContributions> callHierarchy = failedInitialization();
     private volatile CompletableFuture<ILanguageContributions> completion = failedInitialization();
     private volatile CompletableFuture<ILanguageContributions> formatting = failedInitialization();
+    private volatile CompletableFuture<ILanguageContributions> documentColor = failedInitialization();
 
     private volatile CompletableFuture<Boolean> providesAnalysis = failedInitialization();
     private volatile CompletableFuture<Boolean> providesBuild = failedInitialization();
@@ -100,6 +101,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     private volatile CompletableFuture<Boolean> providesCallHierarchy = failedInitialization();
     private volatile CompletableFuture<Boolean> providesCompletion = failedInitialization();
     private volatile CompletableFuture<Boolean> providesFormatting = failedInitialization();
+    private volatile CompletableFuture<Boolean> providesDocumentColor = failedInitialization();
 
     private volatile CompletableFuture<Boolean> specialCaseHighlighting = failedInitialization();
 
@@ -181,6 +183,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
         callHierarchy = findFirstOrDefault(ILanguageContributions::providesCallHierarchy, "callHierarchy");
         completion = findFirstOrDefault(ILanguageContributions::providesCompletion, "completion");
         formatting = findFirstOrDefault(ILanguageContributions::providesFormatting, "formatting");
+        documentColor = findFirstOrDefault(ILanguageContributions::providesDocumentColor, "documentColor");
 
         providesAnalysis = anyTrue(ILanguageContributions::providesAnalysis);
         providesBuild = anyTrue(ILanguageContributions::providesBuild);
@@ -201,6 +204,7 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
         providesCallHierarchy = anyTrue(ILanguageContributions::providesCallHierarchy);
         providesCompletion = anyTrue(ILanguageContributions::providesCompletion);
         providesFormatting = anyTrue(ILanguageContributions::providesFormatting);
+        providesDocumentColor = anyTrue(ILanguageContributions::providesDocumentColor);
 
         // Always use the special-case highlighting status of *the first*
         // contribution (possibly using the default value in the Rascal ADT if
@@ -383,6 +387,16 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     }
 
     @Override
+    public InterruptibleFuture<IList> documentColor(ITree input) {
+        return flatten(documentColor, c -> c.documentColor(input));
+    }
+
+    @Override
+    public InterruptibleFuture<IList> colorPresentation(ISourceLocation range, IConstructor color) {
+        return flatten(documentColor, c -> c.colorPresentation(range, color));
+    }
+
+    @Override
     public CompletableFuture<IList> completionTriggerCharacters() {
         return completion.thenCompose(ILanguageContributions::completionTriggerCharacters);
     }
@@ -489,6 +503,11 @@ public class LanguageContributionsMultiplexer implements ILanguageContributions 
     @Override
     public CompletableFuture<Boolean> providesFormatting() {
         return providesFormatting;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesDocumentColor() {
+        return providesDocumentColor;
     }
 
     @Override

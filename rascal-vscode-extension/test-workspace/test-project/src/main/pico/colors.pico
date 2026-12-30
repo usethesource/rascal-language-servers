@@ -1,0 +1,7 @@
+begin
+  declare
+     label : string,
+     label2 : string;
+  label := "#ff000000";
+  label2 := "rgba(0,255,0,255)"
+end

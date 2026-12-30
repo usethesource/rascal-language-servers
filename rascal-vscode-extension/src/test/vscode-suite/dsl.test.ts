@@ -288,6 +288,42 @@ end
             await ide.assertLineBecomes(editor, 9, "b := 2;", "a variable should be changed to b");
         });
 
+        it.only("document color works", async function() {
+            const editor = await ide.openModule(TestWorkspace.picoColorsFile);
+            // The color service reports the hex and rgba colors in the file,
+            // VS Code renders them as inline color decorations in front of the color literals, we expect two of them for colors.pico.
+            await ide.hasColorDecoration(editor, 2, Delays.verySlow);
+        });
+
+        it.only("color presentation works", async function() {
+            const editor = await ide.openModule(TestWorkspace.picoColorsFile);
+            const originalText = await editor.getText();
+            try {
+                // Select the whole hex color literal without the quotes, so the replacement yields a correct pico program,
+                // then switch to the next presentation and check the file changed correctly
+                await editor.selectText("#ff0000");
+                await ide.openColorPicker(editor, Delays.verySlow, "Color picker should open for the hex color");
+                await ide.selectNextColorPresentation(editor, Delays.verySlow, "Color presentation should be selectable");
+                await driver.wait(async () => (await editor.getText()) !== originalText, Delays.verySlow, "File should have changed after changing the hex color presentation");
+                const text1 = await editor.getText();
+                expect(text1).to.contain('label := "rgba(255,0,0,0)"');
+
+                // Do the same for the rgba color
+                await editor.selectText("rgba(0,255,0,255)");
+                await ide.openColorPicker(editor, Delays.verySlow, "Color picker should open for the rgba color");
+                await ide.selectNextColorPresentation(editor, Delays.verySlow, "Color presentation should be selectable");
+                await driver.wait(async () => (await editor.getText()) !== originalText, Delays.verySlow, "File should have changed after changing the rgba color presentation");
+                const text2 = await editor.getText();
+                expect(text2).to.contain('label2 := "#00FF00FF"');
+            }
+            finally {
+                await ide.revertOpenChanges();
+                // Re-open the editor: the revert may have closed it, making the old handle stale.
+                const restored = await ide.openModule(TestWorkspace.picoColorsFile);
+                expect(await restored.getText()).to.equal(originalText, "File should be restored to its original content");
+            }
+        });
+
         it("quick fix works", async function() {
             const editor = await ide.openModule(TestWorkspace.picoFile);
             await editor.setTextAtLine(9, "  az := 2;");

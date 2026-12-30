@@ -65,6 +65,8 @@ public interface ILanguageContributions {
     public InterruptibleFuture<IList> prepareCallHierarchy(IList focus);
     public InterruptibleFuture<IList> incomingOutgoingCalls(IConstructor hierarchyItem, IConstructor direction);
     public InterruptibleFuture<IList> formatting(IList input, IConstructor formattingOptions);
+    public InterruptibleFuture<IList> documentColor(ITree input);
+    public InterruptibleFuture<IList> colorPresentation(ISourceLocation range, IConstructor color);
 
     public InterruptibleFuture<ISourceLocation> prepareRename(IList focus);
     public InterruptibleFuture<ITuple> rename(IList focus, String name);
@@ -94,6 +96,7 @@ public interface ILanguageContributions {
     public CompletableFuture<Boolean> providesCallHierarchy();
     public CompletableFuture<Boolean> providesCompletion();
     public CompletableFuture<Boolean> providesFormatting();
+    public CompletableFuture<Boolean> providesDocumentColor();
 
     public CompletableFuture<Boolean> specialCaseHighlighting();
 

@@ -54,6 +54,7 @@ public class RascalADTs {
         public static final String COMPLETION = "completion";
         public static final String COMPLETION_TRIGGER_CHARACTERS = "additionalTriggerCharacters";
         public static final String FORMATTING = "formatting";
+        public static final String DOCUMENT_COLOR = "documentColor";
 
         public static final String RENAME_SERVICE = "renameService";
         public static final String PREPARE_RENAME_SERVICE = "prepareRenameService";
@@ -164,5 +165,24 @@ public class RascalADTs {
         public static final String LABEL = "label";
         public static final String DESCRIPTION = "description";
         public static final String NEEDS_CONFIRMATION = "needsConfirmation";
+    }
+
+    public static class ColorFields {
+        private ColorFields() { }
+
+        // Fields of the tuple produced by the `colorService` (`lrel[loc range, Color color]`)
+        public static final String RANGE = "range";
+        public static final String COLOR = "color";
+
+        // Fields of the tuple produced by the `colorPresentationService` (`lrel[str label, list[TextEdit] edits]`)
+        public static final String LABEL = "label";
+        public static final String EDITS = "edits";
+
+        // Fields of the `Color = rgbaColor(int r, int g, int b, int a)` constructor
+        public static final String RGBA_COLOR = "rgbaColor";
+        public static final String R = "r";
+        public static final String G = "g";
+        public static final String B = "b";
+        public static final String A = "a";
     }
 }

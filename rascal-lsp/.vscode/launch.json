@@ -6,7 +6,7 @@
       "name": "Rascal Server",
       "request": "launch",
       "mainClass": "org.rascalmpl.vscode.lsp.rascal.RascalLanguageServer",
-      "projectName": "rascal-lsp",
+      "projectName": "org.rascalmpl-rascal-lsp",
       "console": "internalConsole",
       "vmArgs": [
         "-Dlog4j2.level=TRACE",
@@ -20,7 +20,7 @@
       "name": "Parametric Server",
       "request": "launch",
       "mainClass": "org.rascalmpl.vscode.lsp.parametric.ParametricLanguageServer",
-      "projectName": "rascal-lsp",
+      "projectName": "org.rascalmpl-rascal-lsp",
       "console": "internalConsole",
       "vmArgs": [
         "-Dlog4j2.level=TRACE",
@@ -34,7 +34,7 @@
       "name": "Parametric Routing Server",
       "request": "launch",
       "mainClass": "org.rascalmpl.vscode.lsp.parametric.routing.RoutingLanguageServer",
-      "projectName": "rascal-lsp",
+      "projectName": "org.rascalmpl-rascal-lsp",
       "console": "internalConsole",
       "vmArgs": [
         "-Dlog4j2.level=TRACE",
@@ -49,7 +49,7 @@
       "request": "launch",
       "mainClass": "org.rascalmpl.vscode.lsp.parametric.ParametricLanguageServer",
       "args": ["--port", "9990"],
-      "projectName": "rascal-lsp",
+      "projectName": "org.rascalmpl-rascal-lsp",
       "console": "internalConsole",
       "vmArgs": [
         "-Dlog4j2.level=TRACE",
@@ -64,7 +64,7 @@
       "request": "launch",
       "mainClass": "org.rascalmpl.vscode.lsp.parametric.ParametricLanguageServer",
       "args": ["--port", "9991"],
-      "projectName": "rascal-lsp",
+      "projectName": "org.rascalmpl-rascal-lsp",
       "console": "internalConsole",
       "vmArgs": [
         "-Dlog4j2.level=TRACE",

@@ -106,6 +106,8 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     private final CompletableFuture<@Nullable IFunction> completion;
     private final CompletableFuture<IList> completionTriggerCharacters;
     private final CompletableFuture<@Nullable IFunction> formatting;
+    private final CompletableFuture<@Nullable IFunction> colorService;
+    private final CompletableFuture<@Nullable IFunction> colorPresentationService;
 
     private final CompletableFuture<Boolean> providesAnalysis;
     private final CompletableFuture<Boolean> providesBuild;
@@ -126,6 +128,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
     private final CompletableFuture<Boolean> providesCallHierarchy;
     private final CompletableFuture<Boolean> providesCompletion;
     private final CompletableFuture<Boolean> providesFormatting;
+    private final CompletableFuture<Boolean> providesDocumentColor;
 
     private final CompletableFuture<Boolean> specialCaseHighlighting;
 
@@ -179,6 +182,8 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
             this.completion = getFunctionFor(contributions, LanguageContributions.COMPLETION);
             this.completionTriggerCharacters = getContributionParameter(contributions, LanguageContributions.COMPLETION, LanguageContributions.COMPLETION_TRIGGER_CHARACTERS, VF.list(), IList.class);
             this.formatting = getFunctionFor(contributions, LanguageContributions.FORMATTING);
+            this.colorService = getFunctionFor(contributions, LanguageContributions.DOCUMENT_COLOR, 0);
+            this.colorPresentationService = getFunctionFor(contributions, LanguageContributions.DOCUMENT_COLOR, 1);
 
             // assign boolean properties once instead of wasting futures all the time
             this.providesAnalysis = nonNull(this.analysis);
@@ -200,6 +205,7 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
             this.providesCallHierarchy = nonNull(this.prepareCallHierarchy);
             this.providesCompletion = nonNull(this.completion);
             this.providesFormatting = nonNull(this.formatting);
+            this.providesDocumentColor = nonNull(this.colorService);
 
             this.specialCaseHighlighting = getContributionParameter(contributions,
                 LanguageContributions.PARSING,
@@ -521,6 +527,18 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
         return execFunction(LanguageContributions.FORMATTING, formatting, VF.list(), focus, formattingOptions);
     }
 
+    @Override
+    public InterruptibleFuture<IList> documentColor(ITree input) {
+        debug(LanguageContributions.DOCUMENT_COLOR, TreeAdapter.getLocation(input));
+        return execFunction(LanguageContributions.DOCUMENT_COLOR, colorService, VF.list(), input);
+    }
+
+    @Override
+    public InterruptibleFuture<IList> colorPresentation(ISourceLocation range, IConstructor color) {
+        debug(LanguageContributions.DOCUMENT_COLOR, range, color);
+        return execFunction(LanguageContributions.DOCUMENT_COLOR, colorPresentationService, VF.list(), range, color);
+    }
+
     private void debug(String name, Object param) {
         logger.debug("{}({})", name, param);
     }
@@ -610,6 +628,11 @@ public class InterpretedLanguageContributions implements ILanguageContributions 
 
     public CompletableFuture<Boolean> providesFormatting() {
         return providesFormatting;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> providesDocumentColor() {
+        return providesDocumentColor;
     }
 
     @Override

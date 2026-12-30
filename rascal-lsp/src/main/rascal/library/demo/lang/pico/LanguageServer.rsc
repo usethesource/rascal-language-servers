@@ -73,7 +73,8 @@ set[LanguageService] picoLanguageServer() = {
     selectionRange(picoSelectionRangeService),
     callHierarchy(picoPrepareCallHierarchy, picoCallsService),
     completion(picoCompletionService, additionalTriggerCharacters = ["="]),
-    formatting(picoFormattingService)
+    formatting(picoFormattingService),
+    documentColor(picoColorService, picoColorPresentationService)
 };
 
 list[TextEdit] picoFormattingService([start[Program] prog], FormattingOptions opts)
@@ -355,6 +356,57 @@ list[CompletionItem] picoCompletionService(Focus focus, int cursorOffset, Comple
     }
 
     return sort(items, bool(CompletionItem i1, CompletionItem i2) {return i1.label < i2.label; });
+}
+
+@synopsis{Lookup all color strings in a Pico program. Color strings have two forms: "rgba(r,g,b,a)" or "#rrggbbaa"}
+lrel[loc range, Color color] picoColorService(start[Program] prg) {
+    result = [];
+    for (/(Expression) `<String s>` := prg) {
+        if (c := parseColorString("<s>"[1..-1])) {
+            result += [<stripQuotes(s.src), c>];
+        }
+    }
+    return result;
+}
+
+@synopsis{Return replacements for the two possible forms of a color}
+lrel[str label, list[TextEdit] edits] picoColorPresentationService(loc range, rgbaColor(int r, int g, int b, int a)) {
+    hex = "#<toHex(r)><toHex(g)><toHex(b)><toHex(a)>";
+    rgba = "rgba(<r>,<g>,<b>,<a>)";
+    return [
+        <"Hex color: <hex>", [replace(range, hex)]>,
+        <"RGBA color: <rgba>", [replace(range, rgba)]>
+    ];
+}
+
+private Color parseColorString(str s) {
+    if (/#[0-9a-fA-F]{6}/ := s) {
+        digits = s[1..];
+        return rgbaColor(fromHex(digits, 0, 2), fromHex(digits, 2, 4), fromHex(digits, 4, 6), fromHex(digits, 6, 8));
+    }
+    if (/rgba\([0-9]+,[0-9]+,[0-9]+,[0-9]+\)/ := s) {
+        parts = split(",", s[5..-1]);
+        return rgbaColor(toInt(trim(parts[0])), toInt(trim(parts[1])), toInt(trim(parts[2])), toInt(trim(parts[3])));
+    }
+    fail;
+}
+
+private int fromHex(str s, int from, int to) {
+    return toInt(s[from..to], 16);
+}
+
+private str toHex(int n) {
+  list[str] digits = ["0", "1", "2", "3", "4", "5", "6", "7",
+                      "8", "9", "A", "B", "C", "D", "E", "F"];
+  return digits[n / 16] + digits[n % 16];
+}
+
+private loc stripQuotes(loc l) {
+  l.offset += 1;
+  l.length -= 2;
+  l.begin.column += 1;
+  l.end.column -= 1;
+  return l;
 }
 
 @synopsis{The main function registers the Pico language with the IDE}

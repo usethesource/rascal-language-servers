@@ -64,6 +64,10 @@ import org.eclipse.lsp4j.CodeAction;
 import org.eclipse.lsp4j.CodeActionParams;
 import org.eclipse.lsp4j.CodeLens;
 import org.eclipse.lsp4j.CodeLensParams;
+import org.eclipse.lsp4j.Color;
+import org.eclipse.lsp4j.ColorInformation;
+import org.eclipse.lsp4j.ColorPresentation;
+import org.eclipse.lsp4j.ColorPresentationParams;
 import org.eclipse.lsp4j.Command;
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionList;
@@ -76,6 +80,7 @@ import org.eclipse.lsp4j.DidChangeTextDocumentParams;
 import org.eclipse.lsp4j.DidCloseTextDocumentParams;
 import org.eclipse.lsp4j.DidOpenTextDocumentParams;
 import org.eclipse.lsp4j.DidSaveTextDocumentParams;
+import org.eclipse.lsp4j.DocumentColorParams;
 import org.eclipse.lsp4j.DocumentFormattingParams;
 import org.eclipse.lsp4j.DocumentRangeFormattingParams;
 import org.eclipse.lsp4j.DocumentRangesFormattingParams;
@@ -149,6 +154,7 @@ import org.rascalmpl.vscode.lsp.rascal.conversion.CallHierarchy;
 import org.rascalmpl.vscode.lsp.rascal.conversion.CodeActions;
 import org.rascalmpl.vscode.lsp.rascal.conversion.Completion;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentChanges;
+import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentColor;
 import org.rascalmpl.vscode.lsp.rascal.conversion.DocumentSymbols;
 import org.rascalmpl.vscode.lsp.rascal.conversion.FoldingRanges;
 import org.rascalmpl.vscode.lsp.rascal.conversion.KeywordParameter;
@@ -615,6 +621,57 @@ public class ParametricTextDocumentService extends TextDocumentStateManager impl
         IConstructor command = (IConstructor) t.get(1);
 
         return new CodeLens(Locations.toRange(loc, getColumnMaps()), CodeActions.constructorToCommand(dedicatedLanguageName, languageName, command), null);
+    }
+
+    @Override
+    public CompletableFuture<List<ColorInformation>> documentColor(DocumentColorParams params) {
+        logger.trace("documentColor for: {}", params.getTextDocument().getUri());
+        ISourceLocation loc = Locations.toLoc(params.getTextDocument());
+        TextDocumentState file = getFile(loc);
+        ILanguageContributions contrib = contributions(loc);
+        return recoverExceptions(file.getLastTreeAsync(false)
+                .thenApply(Versioned::get)
+                .thenApply(contrib::documentColor)
+                .thenCompose(InterruptibleFuture::get)
+                .thenApply(s -> s.stream()
+                    .map(this::colorTupleToColorInformation)
+                    .collect(Collectors.toList())
+            ), Collections::emptyList);
+    }
+
+    @Override
+    public CompletableFuture<List<ColorPresentation>> colorPresentation(ColorPresentationParams params) {
+        logger.trace("colorPresentation for: {}", params.getTextDocument().getUri());
+        ISourceLocation loc = Locations.toLoc(params.getTextDocument());
+        ILanguageContributions contrib = contributions(loc);
+        ISourceLocation range = Locations.setRange(loc, params.getRange(), getColumnMaps());
+        IConstructor color = DocumentColor.toRascal(params.getColor());
+        return recoverExceptions(contrib.colorPresentation(range, color).get()
+                .thenApply(s -> s.stream()
+                    .map(this::colorTupleToColorPresentation)
+                    .collect(Collectors.toList())
+            ), Collections::emptyList);
+    }
+
+    private ColorInformation colorTupleToColorInformation(IValue v) {
+        // Unpack rascal value: tuple (loc range, Color color)
+        ITuple t = (ITuple) v;
+        Range range = Locations.toRange((ISourceLocation) t.get(0), getColumnMaps());
+        Color color = DocumentColor.toLSP((IConstructor) t.get(1));
+        return new ColorInformation(range, color);
+    }
+
+    private ColorPresentation colorTupleToColorPresentation(IValue v) {
+        // Unpack rascal value: tuple (str label, list[TextEdit] edits)
+        ITuple t = (ITuple) v;
+        var label = ((IString) t.get(0)).getValue();
+        var edits = DocumentChanges.translateTextEdits((IList) t.get(1), getColumnMaps());
+        var result = new ColorPresentation(label);
+        if (!edits.isEmpty()) {
+            result.setTextEdit(edits.get(0));
+            result.setAdditionalTextEdits(edits.subList(1, edits.size()));
+        }
+        return result;
     }
 
     private Optional<String> safeLanguage(ISourceLocation loc) {
